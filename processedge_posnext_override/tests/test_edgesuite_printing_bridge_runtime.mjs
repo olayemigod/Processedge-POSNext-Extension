@@ -251,8 +251,14 @@ assert.equal(test.reviewCountedActual(countInput, false), null);
 assert.equal(test.reviewCountedActual(countInput, true), 0);
 assert.equal(test.reviewCountedActual({value: "", disabled: false}, true), null);
 assert.equal(test.reviewCountedActual({value: "-1", disabled: false}, true), null);
-assert.equal(test.reviewCountedActual({value: "0", disabled: true}, false), 0,
-  "native final report may display submitted values, not pending entry");
+assert.equal(test.reviewCountedActual({value: "0", disabled: true}, false), null,
+  "temporarily disabled inputs during submission do not confirm a count");
+assert.equal(test.reviewCountedActual({value: "0", disabled: true}, false, true), 0,
+  "only the native final report may display submitted values without entry events");
+assert.equal(test.reviewCountedActual({value: "500", disabled: true}, true), 500,
+  "a confirmed value remains confirmed while submission is pending");
+assert.equal(test.reviewCountedActual({value: "0", disabled: false}, false, true), null,
+  "the final-amount label alone does not establish a submitted count");
 const lines = test.closingReviewLines(variance);
 assert.equal(lines.length, 5);
 assert.match(lines[0], /Net variance: 0/);
