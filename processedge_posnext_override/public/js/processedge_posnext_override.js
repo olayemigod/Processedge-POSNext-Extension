@@ -1595,6 +1595,7 @@
   // Version-scoped presentation adapter for BrainWise's existing closing
   // dialog. Do not alter native Vue state, payment amounts or submit controls.
   const closingReviewStates = new WeakMap();
+  const closingCountEvents = new WeakMap();
 
   function reviewAmount(value) {
     if ((typeof value !== "number" && typeof value !== "string") ||
@@ -1650,7 +1651,94 @@
     });
   }
 
-  function patchClosingReview() {
+
+  function reviewCountedActual(input, explicitlyCounted) {
+    if (!input || (!explicitlyCounted && !input.disabled)) return null;
+    const amount = reviewAmount(input.value);
+    return amount !== null && amount >= 0 ? amount : null;
+  }
+
+  function closingReviewLines(summary, counted = 0, total = 0) {
+    if (!summary) return [
+      "Counted: " + counted + " of " + total,
+      "Enter actual amounts to review differences",
+    ];
+    return [
+      "Net variance: " + reviewNumber(summary.net),
+      "Overage: " + reviewNumber(summary.over),
+      "Shortage: " + reviewNumber(summary.short),
+      "Absolute variance: " + reviewNumber(summary.absolute),
+      summary.absolute > 0 ? "Exceptions detected" : "All payment methods match",
+    ];
+  }
+
+  function reviewHide(node, hide) {
+    if (!node) return;
+    const marker = "data-processedge-review-hidden";
+    if (hide && !node.hasAttribute(marker)) {
+      node.setAttribute(marker, node.style.display);
+      node.style.display = "none";
+    } else if (!hide && node.hasAttribute(marker)) {
+      node.style.display = node.getAttribute(marker) || "";
+      node.removeAttribute(marker);
+    }
+  }
+
+  function reviewPaymentCards(dialog, snapshot) {
+    const cards = [];
+    for (const heading of dialog.querySelectorAll("h4")) {
+      const mode = String(heading.textContent || "").trim();
+      const card = heading.closest("div.border.rounded-lg");
+      const input = card?.querySelector('input[type="number"]');
+      if (!input || input.getAttribute("aria-label") !== "Enter actual amount for " + mode) continue;
+      if (snapshot && !snapshot.rows.some(row => row.mode === mode)) continue;
+      if (cards.some(row => row.mode === mode)) return [];
+      cards.push({ mode, card, heading, input });
+    }
+    return cards;
+  }
+
+  function patchReviewPaymentCard(row, counted) {
+    const { card, heading } = row;
+    // Leave Vue's original classes, data and submit logic untouched. Neutral
+    // paint is reversible and applied only to an explicitly identified card.
+    const marker = "data-processedge-count-pending";
+    if (!counted && !card.hasAttribute(marker)) {
+      card.setAttribute(marker, JSON.stringify([card.style.backgroundColor, card.style.borderColor]));
+      card.style.backgroundColor = "transparent";
+      card.style.borderColor = "color-mix(in srgb, currentColor 20%, transparent)";
+    } else if (counted && card.hasAttribute(marker)) {
+      const [background, border] = JSON.parse(card.getAttribute(marker));
+      card.style.backgroundColor = background;
+      card.style.borderColor = border;
+      card.removeAttribute(marker);
+    }
+    let pending = card.querySelector("[data-processedge-count-status]");
+    if (!counted && !pending) {
+      pending = document.createElement("p");
+      pending.setAttribute("data-processedge-count-status", "");
+      pending.className = "text-xs font-medium";
+      pending.textContent = "Not Counted";
+      heading.insertAdjacentElement("afterend", pending);
+    }
+    if (counted && pending) pending.remove();
+
+    for (const badge of card.querySelectorAll("div.flex-shrink-0 > span")) {
+      if (/^(✓\s*Balanced|Over\s|Short\s)/.test(String(badge.textContent || "").trim())) {
+        reviewHide(badge.parentElement, !counted);
+      }
+    }
+    for (const label of card.querySelectorAll("p")) {
+      const text = String(label.textContent || "").trim();
+      if (!["Cash Over", "Cash Short", "Overage", "Shortage"].includes(text)) continue;
+      // The same native discrepancy text is used for every payment method.
+      // Generic labels work for cash and noncash without guessing from names.
+      reviewText(label, text === "Cash Over" || text === "Overage" ? "Overage" : "Shortage");
+      reviewHide(label.closest("div.mt-2.rounded-lg"), !counted);
+    }
+  }
+
+  function patchClosingReview(event) {
     if (!isPOSPage() || typeof document.createElement !== "function") return;
     const dialogs = Array.from(document.querySelectorAll('[role="dialog"], .z-dialog-content, .dialog-content, .frappe-dialog'));
     // Require exactly one innermost recognized closing dialog; blind entry
@@ -1678,28 +1766,52 @@
       nativeValue.insertAdjacentElement("afterend", panel);
     }
     if (nativeValue.style.display !== "none") nativeValue.style.display = "none";
-    const actual = new Map();
-    if (snapshot && snapshot.shiftName === shiftName &&
-        String(dialog.textContent || "").includes(snapshot.posProfile)) {
-      for (const heading of dialog.querySelectorAll("h4")) {
-        const mode = String(heading.textContent || "").trim();
-        if (!snapshot.rows.some(row => row.mode === mode)) continue;
-        const card = heading.closest("div.border.rounded-lg");
-        const input = card?.querySelector('input[type="number"]');
-        if (!input || actual.has(mode)) { actual.clear(); break; }
-        actual.set(mode, input.value);
-      }
+    const matchingSnapshot = snapshot && snapshot.shiftName === shiftName &&
+      String(dialog.textContent || "").includes(snapshot.posProfile) ? snapshot : null;
+    const cards = reviewPaymentCards(dialog, matchingSnapshot);
+    // Count confirmation belongs to the input element and this preview only.
+    // Never infer it from initial zero or from a previous dialog/shift.
+    const generationNow = STATE.closingReviewGeneration;
+    if (event && (event.type === "input" || event.type === "change")) {
+      const row = cards.find(item => item.input === event.target);
+      if (row && !row.input.disabled) closingCountEvents.set(row.input, generationNow);
     }
-    const summary = snapshot ? summarizeClosingReview(snapshot.rows, actual) : null;
-    if (summary) {
-      reviewText(panel, "Net: " + reviewNumber(summary.net) +
-        " · Overage: " + reviewNumber(summary.over) +
-        " · Shortage: " + reviewNumber(summary.short) +
-        " · Absolute variance: " + reviewNumber(summary.absolute) +
-        (summary.absolute > 0 ? " — Exceptions detected" : " — Confirm all counts"));
+    const actual = new Map();
+    for (const row of cards) {
+      const amount = reviewCountedActual(row.input, closingCountEvents.get(row.input) === generationNow);
+      patchReviewPaymentCard(row, amount !== null);
+      if (amount !== null) actual.set(row.mode, amount);
+    }
+
+    // The upstream header is based on signed net, and it drops the minus
+    // sign. The complete footer replaces that duplicate, misleading value.
+    const header = reviewLabel(dialog, "Total Variance", "div");
+    if (header) reviewHide(header.parentElement, true);
+
+    const summary = matchingSnapshot ? summarizeClosingReview(matchingSnapshot.rows, actual) : null;
+    const total = matchingSnapshot?.rows.length || cards.length;
+    if (panel.style.whiteSpace !== "pre-line") panel.style.whiteSpace = "pre-line";
+    if (summary || actual.size < total) {
+      reviewText(panel, closingReviewLines(summary, actual.size, total).join("\n"));
     } else {
-      reviewText(panel, String(nativeValue.textContent || "").replace(/^\s*✓\s*/, "").trim() +
-        " — Net difference only; review each payment method");
+      reviewText(panel, "Review each payment method — full variance unavailable");
+    }
+    // Native Total Actual is initialized with zero even before counting.
+    // Preserve its value but do not imply a completed count in the review.
+    const totalActualLabel = reviewLabel(dialog, "Total Actual", "p");
+    const totalActual = totalActualLabel?.nextElementSibling;
+    if (totalActual?.tagName === "P") {
+      let countHint = totalActualLabel.parentElement.querySelector("[data-processedge-total-count-status]");
+      const incomplete = total > 0 && actual.size < total;
+      reviewHide(totalActual, incomplete);
+      if (incomplete && !countHint) {
+        countHint = document.createElement("p");
+        countHint.setAttribute("data-processedge-total-count-status", "");
+        countHint.className = "text-sm font-medium";
+        totalActual.insertAdjacentElement("afterend", countHint);
+      }
+      if (incomplete) reviewText(countHint, "Counting pending");
+      else if (countHint) countHint.remove();
     }
 
     // Current receivables are a separate read-only summary. The original
@@ -2734,6 +2846,7 @@
     await loadCashierExpenseBridge();
     patchFetch();
     document.addEventListener("input", patchClosingReview, true);
+    document.addEventListener("change", patchClosingReview, true);
     patchUI();
     bindNativePOSExpenseRouting();
     bindPaymentBridgeRefreshEvents();
@@ -2757,6 +2870,9 @@
       extractAdjustedCashReceipts,
       extractClosingReviewNative,
       summarizeClosingReview,
+      reviewCountedActual,
+      closingReviewLines,
+      patchClosingReview,
       patchClosingCashReceivedLabel,
       ensureClosingHintFallback,
       currentPOSOpeningShiftName,
