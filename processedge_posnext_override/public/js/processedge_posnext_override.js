@@ -1652,8 +1652,8 @@
   }
 
 
-  function reviewCountedActual(input, explicitlyCounted) {
-    if (!input || (!explicitlyCounted && !input.disabled)) return null;
+  function reviewCountedActual(input, explicitlyCounted, finalAmount = false) {
+    if (!input || (!explicitlyCounted && !(input.disabled && finalAmount))) return null;
     const amount = reviewAmount(input.value);
     return amount !== null && amount >= 0 ? amount : null;
   }
@@ -1778,7 +1778,11 @@
     }
     const actual = new Map();
     for (const row of cards) {
-      const amount = reviewCountedActual(row.input, closingCountEvents.get(row.input) === generationNow);
+      // POSNext also disables inputs while a submission is in flight.
+      // Only its native final-report wording confirms an immutable count.
+      const finalAmount = Boolean(reviewLabel(row.card, "Final Amount", "div"));
+      const amount = reviewCountedActual(row.input,
+        closingCountEvents.get(row.input) === generationNow, finalAmount);
       patchReviewPaymentCard(row, amount !== null);
       if (amount !== null) actual.set(row.mode, amount);
     }
