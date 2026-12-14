@@ -245,6 +245,25 @@ assert.equal(test.summarizeClosingReview(reviewSnapshot.rows,
   new Map([["Cash", ""], ["Moniepoint", "4500"]])), null);
 assert.equal(JSON.stringify(reviewPayload), beforeReview);
 
+// Default zero is not evidence that a cashier counted a payment method.
+const countInput = { value: "0", disabled: false };
+assert.equal(test.reviewCountedActual(countInput, false), null);
+assert.equal(test.reviewCountedActual(countInput, true), 0);
+assert.equal(test.reviewCountedActual({value: "", disabled: false}, true), null);
+assert.equal(test.reviewCountedActual({value: "-1", disabled: false}, true), null);
+assert.equal(test.reviewCountedActual({value: "0", disabled: true}, false), 0,
+  "native final report may display submitted values, not pending entry");
+const lines = test.closingReviewLines(variance);
+assert.equal(lines.length, 5);
+assert.match(lines[0], /Net variance: 0/);
+assert.match(lines[1], /Overage: 500/);
+assert.match(lines[2], /Shortage: 500/);
+assert.match(lines[3], /Absolute variance: 1,000/);
+assert.equal(lines[4], "Exceptions detected");
+assert.equal(test.closingReviewLines(null, 1, 2)[0], "Counted: 1 of 2");
+assert.equal(test.closingReviewLines(null, 0, 2)[1], "Enter actual amounts to review differences");
+
+
 
 // POSNext v1.17.0 treats any startup user-resource failure as logged out. The
 // ProcessEdge compatibility bridge mirrors current upstream behavior while
