@@ -9,6 +9,8 @@
     postingDate: null,
     observer: null,
     closingPreview: null,
+    closingReviewNative: null,
+    closingReviewGeneration: 0,
     closingHintFallback: { dialog: null, shiftName: "", timer: null, pending: false },
     lastSubmittedClosingShift: null,
     cashierExpense: {
@@ -1573,7 +1575,7 @@
     });
   }
 
-  async function observeClosingShiftResponse(response) {
+  async function observeClosingShiftResponse(response, generation = STATE.closingReviewGeneration) {
     if (!response?.ok || typeof response.clone !== "function") return;
     let payload;
     try {
@@ -1581,10 +1583,174 @@
     } catch (_error) {
       return;
     }
+    if (generation !== STATE.closingReviewGeneration) return;
     STATE.closingPreview = extractAdjustedCashReceipts(payload);
+    STATE.closingReviewNative = extractClosingReviewNative(payload, currentPOSOpeningShiftName());
     patchClosingCashReceivedLabel();
+    patchClosingReview();
   }
 
+
+
+  // Version-scoped presentation adapter for BrainWise's existing closing
+  // dialog. Do not alter native Vue state, payment amounts or submit controls.
+  const closingReviewStates = new WeakMap();
+
+  function reviewAmount(value) {
+    if ((typeof value !== "number" && typeof value !== "string") ||
+        String(value).trim() === "" || !Number.isFinite(Number(value))) return null;
+    return Number(value);
+  }
+
+  function extractClosingReviewNative(payload, shiftName) {
+    const data = payload?.message || payload;
+    if (!shiftName || data?.pos_opening_shift !== shiftName ||
+        !data.pos_profile || !Array.isArray(data.payment_reconciliation)) return null;
+    const rows = data.payment_reconciliation.map(row => ({
+      mode: String(row.mode_of_payment || ""),
+      expected: reviewAmount(row.expected_amount),
+    }));
+    if (!rows.length || rows.some(row => !row.mode || row.expected === null) ||
+        new Set(rows.map(row => row.mode)).size !== rows.length) return null;
+    return { shiftName, posProfile: data.pos_profile, rows };
+  }
+
+  function summarizeClosingReview(rows, actualByMode) {
+    // The inspected BrainWise dialog formats amounts to two decimal places.
+    // This is a display summary, not a replacement for ERPNext posting precision.
+    if (!rows.length || actualByMode.size !== rows.length) return null;
+    let over = 0;
+    let short = 0;
+    for (const row of rows) {
+      const actual = reviewAmount(actualByMode.get(row.mode));
+      if (actual === null || actual < 0) return null;
+      const diff = Math.round(actual * 100) - Math.round(row.expected * 100);
+      if (!Number.isSafeInteger(diff)) return null;
+      if (diff > 0) over += diff;
+      else short -= diff;
+    }
+    if (!Number.isSafeInteger(over + short)) return null;
+    return { net: (over - short) / 100, over: over / 100,
+      short: short / 100, absolute: (over + short) / 100 };
+  }
+
+  function reviewText(node, text) {
+    if (node.textContent !== text) node.textContent = text;
+  }
+
+  function reviewLabel(dialog, text, selector) {
+    return Array.from(dialog.querySelectorAll(selector)).find(
+      node => String(node.textContent || "").trim() === text
+    );
+  }
+
+  function reviewNumber(amount) {
+    return Number(amount).toLocaleString(undefined, {
+      minimumFractionDigits: 2, maximumFractionDigits: 2,
+    });
+  }
+
+  function patchClosingReview() {
+    if (!isPOSPage() || typeof document.createElement !== "function") return;
+    const dialogs = Array.from(document.querySelectorAll('[role="dialog"], .z-dialog-content, .dialog-content, .frappe-dialog'));
+    // Require exactly one innermost recognized closing dialog; blind entry
+    // has no native Net Variance summary and must remain untouched.
+    const matches = dialogs.filter(dialog =>
+      String(dialog.textContent || "").includes("Close POS Shift") &&
+      reviewLabel(dialog, "Payment Reconciliation", "h3") &&
+      reviewLabel(dialog, "Net Variance", "p"));
+    const leaves = matches.filter(dialog => !matches.some(other => other !== dialog && dialog.contains(other)));
+    if (leaves.length !== 1) return;
+    const dialog = leaves[0];
+    const netLabel = reviewLabel(dialog, "Net Variance", "p");
+    const nativeValue = netLabel.nextElementSibling;
+    if (!nativeValue || nativeValue.tagName !== "P") return;
+    const shiftName = currentPOSOpeningShiftName();
+    const snapshot = STATE.closingReviewNative;
+    // Never announce a green balance based on a net amount, including when
+    // the native preview response was missed. Keep native numeric state intact.
+    let panel = netLabel.parentElement.querySelector("[data-processedge-variance-review]");
+    if (!panel) {
+      panel = document.createElement("p");
+      panel.setAttribute("data-processedge-variance-review", "");
+      panel.setAttribute("aria-live", "polite");
+      panel.className = "text-sm font-medium";
+      nativeValue.insertAdjacentElement("afterend", panel);
+    }
+    if (nativeValue.style.display !== "none") nativeValue.style.display = "none";
+    const actual = new Map();
+    if (snapshot && snapshot.shiftName === shiftName &&
+        String(dialog.textContent || "").includes(snapshot.posProfile)) {
+      for (const heading of dialog.querySelectorAll("h4")) {
+        const mode = String(heading.textContent || "").trim();
+        if (!snapshot.rows.some(row => row.mode === mode)) continue;
+        const card = heading.closest("div.border.rounded-lg");
+        const input = card?.querySelector('input[type="number"]');
+        if (!input || actual.has(mode)) { actual.clear(); break; }
+        actual.set(mode, input.value);
+      }
+    }
+    const summary = snapshot ? summarizeClosingReview(snapshot.rows, actual) : null;
+    if (summary) {
+      reviewText(panel, "Net: " + reviewNumber(summary.net) +
+        " · Overage: " + reviewNumber(summary.over) +
+        " · Shortage: " + reviewNumber(summary.short) +
+        " · Absolute variance: " + reviewNumber(summary.absolute) +
+        (summary.absolute > 0 ? " — Exceptions detected" : " — Confirm all counts"));
+    } else {
+      reviewText(panel, String(nativeValue.textContent || "").replace(/^\s*✓\s*/, "").trim() +
+        " — Net difference only; review each payment method");
+    }
+
+    // Current receivables are a separate read-only summary. The original
+    // native tender and untendered values must never become posting data.
+    const gross = reviewLabel(dialog, "Gross Sales", "div");
+    const profile = snapshot?.posProfile;
+    if (!gross || !shiftName || !snapshot || snapshot.shiftName !== shiftName ||
+        !profile || !String(dialog.textContent || "").includes(profile)) return;
+    const grossCard = gross.parentElement;
+    if (!grossCard?.parentElement?.classList.contains("grid")) return;
+    for (const [oldLabel, newLabel] of [["Collected", "Original invoice tender"],
+      ["Money taken", "Net tender on invoices"], ["On Account", "Untendered at sale"],
+      ["Not collected", "Invoiced less original tender"]]) {
+      const label = reviewLabel(grossCard.parentElement, oldLabel, "div");
+      if (label) reviewText(label, newLabel);
+    }
+    let due = grossCard.parentElement.querySelector("[data-processedge-current-receivable]");
+    if (!due) {
+      due = document.createElement("div");
+      due.setAttribute("data-processedge-current-receivable", "");
+      due.setAttribute("aria-live", "polite");
+      due.className = "border rounded-lg p-3 text-sm font-medium";
+      grossCard.parentElement.appendChild(due);
+    }
+    let state = closingReviewStates.get(dialog);
+    const generation = STATE.closingReviewGeneration;
+    if (state?.shiftName === shiftName && state.generation === generation) {
+      reviewText(due, state.message);
+      return;
+    }
+    state = { shiftName, generation, message: "Current outstanding: loading…" };
+    closingReviewStates.set(dialog, state);
+    reviewText(due, state.message);
+    callAPI("processedge_posnext_override.overrides.closing_review.get_current_receivables",
+      { opening_shift: shiftName }).then(result => {
+      if (closingReviewStates.get(dialog) !== state || !dialog.isConnected ||
+          STATE.closingReviewGeneration !== generation ||
+          currentPOSOpeningShiftName() !== shiftName) return;
+      const balance = reviewAmount(result?.current_outstanding);
+      state.message = result?.opening_shift === shiftName && result?.pos_profile === profile &&
+        balance !== null && balance >= 0 && result.currency
+        ? "Current outstanding: " + result.currency + " " + reviewNumber(balance) + " — Amount still owed"
+        : "Current outstanding: unavailable";
+      patchClosingReview();
+    }).catch(() => {
+      if (closingReviewStates.get(dialog) !== state || !dialog.isConnected ||
+          STATE.closingReviewGeneration !== generation) return;
+      state.message = "Current outstanding: unavailable";
+      patchClosingReview();
+    });
+  }
 
   function currentPOSOpeningShiftName() {
     // POSNext stores a nested opening-shift document, not always a plain ID.
@@ -1685,11 +1851,16 @@
 
       const isClosingPreview = Boolean(url && isPOSPage() && url.includes(CLOSING_DATA_ENDPOINT));
       const isClosingSubmit = Boolean(url && isPOSPage() && url.includes(CLOSING_SUBMIT_ENDPOINT));
-      if (isClosingPreview) STATE.closingPreview = null;
+      if (isClosingPreview) {
+        STATE.closingPreview = null;
+        STATE.closingReviewNative = null;
+        STATE.closingReviewGeneration += 1;
+      }
+      const reviewGeneration = STATE.closingReviewGeneration;
       if (isClosingSubmit) STATE.lastSubmittedClosingShift = null;
       const response = await originalFetch(input, nextInit);
       if (isClosingPreview) {
-        observeClosingShiftResponse(response).catch((error) => {
+        observeClosingShiftResponse(response, reviewGeneration).catch((error) => {
           console.warn("ProcessEdge POS: closing display observation failed", error);
         });
       }
@@ -2387,6 +2558,7 @@
 
   function patchUI() {
     patchClosingCashReceivedLabel();
+    patchClosingReview();
     ensureClosingHintFallback();
     injectEODBrowserPrintAction();
     injectOptionalCustomerPhoneAction();
@@ -2561,6 +2733,7 @@
     await loadSettings();
     await loadCashierExpenseBridge();
     patchFetch();
+    document.addEventListener("input", patchClosingReview, true);
     patchUI();
     bindNativePOSExpenseRouting();
     bindPaymentBridgeRefreshEvents();
@@ -2582,6 +2755,8 @@
       edgeSuitePrinterSetupUrl,
       isLocalOnlyReceiptName,
       extractAdjustedCashReceipts,
+      extractClosingReviewNative,
+      summarizeClosingReview,
       patchClosingCashReceivedLabel,
       ensureClosingHintFallback,
       currentPOSOpeningShiftName,

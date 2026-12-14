@@ -224,6 +224,28 @@ vm.runInContext(source, context, { filename: "processedge_posnext_override.js" }
 const test = windowObject.__ProcessEdgePOSNextPrintingTest;
 assert.ok(test, "test seam should be exposed in explicit test mode");
 
+const reviewPayload = { message: {
+  pos_opening_shift: "OS-1", pos_profile: "Profile",
+  payment_reconciliation: [
+    {mode_of_payment: "Cash", expected_amount: 10000},
+    {mode_of_payment: "Moniepoint", expected_amount: 5000},
+  ],
+}};
+const beforeReview = JSON.stringify(reviewPayload);
+assert.equal(test.extractClosingReviewNative(reviewPayload, "OTHER"), null);
+const reviewSnapshot = test.extractClosingReviewNative(reviewPayload, "OS-1");
+const variance = test.summarizeClosingReview(reviewSnapshot.rows,
+  new Map([["Cash", "10500"], ["Moniepoint", "4500"]]));
+assert.equal(variance.net, 0);
+assert.equal(variance.over, 500);
+assert.equal(variance.short, 500);
+assert.equal(variance.absolute, 1000);
+assert.equal(test.summarizeClosingReview(reviewSnapshot.rows, new Map([["Cash", "10500"]])), null);
+assert.equal(test.summarizeClosingReview(reviewSnapshot.rows,
+  new Map([["Cash", ""], ["Moniepoint", "4500"]])), null);
+assert.equal(JSON.stringify(reviewPayload), beforeReview);
+
+
 // POSNext v1.17.0 treats any startup user-resource failure as logged out. The
 // ProcessEdge compatibility bridge mirrors current upstream behavior while
 // preserving genuine AuthenticationError responses.
