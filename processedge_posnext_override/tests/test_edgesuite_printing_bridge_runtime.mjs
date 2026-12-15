@@ -224,6 +224,35 @@ vm.runInContext(source, context, { filename: "processedge_posnext_override.js" }
 const test = windowObject.__ProcessEdgePOSNextPrintingTest;
 assert.ok(test, "test seam should be exposed in explicit test mode");
 
+// POS uses the shared theme controller, not a second preference store.
+// Its standalone document may not have Desk's frappe.session global.
+const { installPOSTheme } = await import("../public/js/processedge_pos_theme.mjs");
+const themeRoot = { dataset: {}, style: {} };
+const themeTarget = {
+  location: { pathname: "/pos/" },
+  document: { cookie: "system_user=yes; user_id=cashier%40example.com", documentElement: themeRoot },
+  localStorage: { getItem() { return null; } },
+  addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
+  setTimeout, clearTimeout,
+};
+let sharedThemeCalls = 0;
+const sharedThemeFactory = (target) => {
+  sharedThemeCalls++;
+  assert.equal(target.frappe.session.user, "cashier@example.com");
+  assert.equal(target.document, themeTarget.document);
+  assert.equal(target.localStorage, themeTarget.localStorage);
+  target.document.documentElement.dataset.edgeAppearance = "dark";
+  return { destroy() {} };
+};
+assert.ok(installPOSTheme(themeTarget, sharedThemeFactory));
+assert.equal(themeRoot.dataset.processedgePosTheme, "1");
+assert.equal(themeRoot.dataset.edgeAppearance, "dark");
+assert.ok(installPOSTheme(themeTarget, sharedThemeFactory));
+assert.equal(sharedThemeCalls, 1);
+assert.equal(installPOSTheme({ ...themeTarget, location: { pathname: "/desk" } }, sharedThemeFactory), null);
+assert.equal(installPOSTheme({ ...themeTarget, document: { cookie: "user_id=Guest", documentElement: {dataset:{}} } }, sharedThemeFactory), null);
+assert.equal(sharedThemeCalls, 1);
+
 const reviewPayload = { message: {
   pos_opening_shift: "OS-1", pos_profile: "Profile",
   payment_reconciliation: [
