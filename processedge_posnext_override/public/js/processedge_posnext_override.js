@@ -1010,7 +1010,7 @@
     if (!rows || !rows.length) {
       const empty = document.createElement("div");
       empty.textContent = "No matching expense categories";
-      empty.style.cssText = "padding:10px 12px;color:#64748b;font-size:12px;";
+      empty.style.cssText = "padding:10px 12px;color:var(--pos-ink-muted,#64748b);font-size:12px;";
       container.appendChild(empty);
       container.style.display = "block";
       return;
@@ -1020,22 +1020,22 @@
       const item = document.createElement("button");
       item.type = "button";
       item.style.cssText =
-        "display:block;width:100%;text-align:left;padding:9px 12px;border:0;background:#fff;cursor:pointer;";
+        "display:block;width:100%;text-align:left;padding:9px 12px;border:0;background:var(--pos-surface,#fff);cursor:pointer;";
       const label = document.createElement("div");
       label.textContent = row.label || row.value;
-      label.style.cssText = "font-size:13px;font-weight:600;color:#0f172a;";
+      label.style.cssText = "font-size:13px;font-weight:600;color:var(--pos-ink,#0f172a);";
       item.appendChild(label);
       if (row.description) {
         const description = document.createElement("div");
         description.textContent = row.description;
-        description.style.cssText = "font-size:11px;color:#64748b;margin-top:2px;";
+        description.style.cssText = "font-size:11px;color:var(--pos-ink-muted,#64748b);margin-top:2px;";
         item.appendChild(description);
       }
       item.addEventListener("mouseenter", () => {
-        item.style.background = "#f8fafc";
+        item.style.background = "var(--pos-panel,#f8fafc)";
       });
       item.addEventListener("mouseleave", () => {
-        item.style.background = "#fff";
+        item.style.background = "var(--pos-surface,#fff)";
       });
       item.addEventListener("click", () => {
         STATE.cashierExpense.selectedCategory = row.value;
@@ -1076,19 +1076,19 @@
 
     const card = document.createElement("div");
     card.style.cssText =
-      "width:min(480px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:18px;box-shadow:0 24px 80px rgba(15,23,42,.30);";
+      "width:min(480px,100%);max-height:92vh;overflow:auto;background:var(--pos-surface,#fff);border-radius:18px;box-shadow:0 24px 80px rgba(15,23,42,.30);";
     overlay.appendChild(card);
 
     const header = document.createElement("div");
     header.style.cssText =
-      "display:flex;align-items:flex-start;justify-content:space-between;padding:18px 20px 14px;border-bottom:1px solid #e2e8f0;";
+      "display:flex;align-items:flex-start;justify-content:space-between;padding:18px 20px 14px;border-bottom:1px solid var(--pos-line,#e2e8f0);";
     const headingWrap = document.createElement("div");
     const heading = document.createElement("div");
     heading.textContent = "Cashier Expense";
-    heading.style.cssText = "font-size:18px;font-weight:800;color:#0f172a;";
+    heading.style.cssText = "font-size:18px;font-weight:800;color:var(--pos-ink,#0f172a);";
     const subtitle = document.createElement("div");
     subtitle.textContent = "Record cash already leaving the active POS till.";
-    subtitle.style.cssText = "font-size:12px;color:#64748b;margin-top:3px;";
+    subtitle.style.cssText = "font-size:12px;color:var(--pos-ink-muted,#64748b);margin-top:3px;";
     headingWrap.appendChild(heading);
     headingWrap.appendChild(subtitle);
     const closeButton = document.createElement("button");
@@ -1096,7 +1096,7 @@
     closeButton.textContent = "×";
     closeButton.setAttribute("aria-label", "Close");
     closeButton.style.cssText =
-      "border:0;background:transparent;font-size:28px;line-height:24px;color:#64748b;cursor:pointer;padding:0 4px;";
+      "border:0;background:transparent;font-size:28px;line-height:24px;color:var(--pos-ink-muted,#64748b);cursor:pointer;padding:0 4px;";
     closeButton.addEventListener("click", closeCashierExpenseDialog);
     header.appendChild(headingWrap);
     header.appendChild(closeButton);
@@ -1116,13 +1116,13 @@
       ["Posting Mode", capabilities.posting_mode || bridge.posting_mode || "Controlled Posting"],
     ].forEach(([labelText, valueText]) => {
       const box = document.createElement("div");
-      box.style.cssText = "padding:9px 10px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;";
+      box.style.cssText = "padding:9px 10px;border:1px solid var(--pos-line,#e2e8f0);border-radius:10px;background:var(--pos-panel,#f8fafc);";
       const label = document.createElement("div");
       label.textContent = labelText;
-      label.style.cssText = "font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;";
+      label.style.cssText = "font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--pos-ink-muted,#64748b);";
       const value = document.createElement("div");
       value.textContent = valueText;
-      value.style.cssText = "font-size:12px;font-weight:700;color:#0f172a;margin-top:2px;overflow-wrap:anywhere;";
+      value.style.cssText = "font-size:12px;font-weight:700;color:var(--pos-ink,#0f172a);margin-top:2px;overflow-wrap:anywhere;";
       box.appendChild(label);
       box.appendChild(value);
       summary.appendChild(box);
@@ -1134,7 +1134,7 @@
       field.style.cssText = "margin-bottom:13px;";
       const label = document.createElement("label");
       label.textContent = labelText;
-      label.style.cssText = "display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;";
+      label.style.cssText = "display:block;font-size:12px;font-weight:700;color:var(--pos-ink,#334155);margin-bottom:5px;";
       field.appendChild(label);
       body.appendChild(field);
       return field;
@@ -1147,10 +1147,10 @@
     categoryInput.autocomplete = "off";
     categoryInput.placeholder = "Search expense category";
     categoryInput.style.cssText =
-      "width:100%;height:40px;border:1px solid #cbd5e1;border-radius:10px;padding:0 11px;font-size:13px;outline:none;box-sizing:border-box;";
+      "width:100%;height:40px;border:1px solid var(--pos-line,#cbd5e1);border-radius:10px;padding:0 11px;font-size:13px;outline:none;box-sizing:border-box;";
     const categoryResults = document.createElement("div");
     categoryResults.style.cssText =
-      "display:none;position:absolute;left:0;right:0;top:66px;z-index:4;max-height:190px;overflow:auto;border:1px solid #cbd5e1;border-radius:10px;background:#fff;box-shadow:0 12px 30px rgba(15,23,42,.14);";
+      "display:none;position:absolute;left:0;right:0;top:66px;z-index:4;max-height:190px;overflow:auto;border:1px solid var(--pos-line,#cbd5e1);border-radius:10px;background:var(--pos-surface,#fff);box-shadow:0 12px 30px rgba(15,23,42,.14);";
     categoryField.appendChild(categoryInput);
     categoryField.appendChild(categoryResults);
 
@@ -1174,7 +1174,7 @@
     amountInput.step = "0.01";
     amountInput.placeholder = "0.00";
     amountInput.style.cssText =
-      "width:100%;height:40px;border:1px solid #cbd5e1;border-radius:10px;padding:0 11px;font-size:14px;outline:none;box-sizing:border-box;";
+      "width:100%;height:40px;border:1px solid var(--pos-line,#cbd5e1);border-radius:10px;padding:0 11px;font-size:14px;outline:none;box-sizing:border-box;";
     amountField.appendChild(amountInput);
 
     const descriptionField = makeField("Description");
@@ -1182,7 +1182,7 @@
     descriptionInput.rows = 3;
     descriptionInput.placeholder = "What was this expense for?";
     descriptionInput.style.cssText =
-      "width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:9px 11px;font-size:13px;outline:none;resize:vertical;box-sizing:border-box;";
+      "width:100%;border:1px solid var(--pos-line,#cbd5e1);border-radius:10px;padding:9px 11px;font-size:13px;outline:none;resize:vertical;box-sizing:border-box;";
     descriptionField.appendChild(descriptionInput);
 
     let dateInput = null;
@@ -1192,13 +1192,13 @@
       dateInput.type = "date";
       dateInput.value = (guided.defaults && guided.defaults.expense_date) || getToday();
       dateInput.style.cssText =
-        "width:100%;height:40px;border:1px solid #cbd5e1;border-radius:10px;padding:0 11px;font-size:13px;outline:none;box-sizing:border-box;";
+        "width:100%;height:40px;border:1px solid var(--pos-line,#cbd5e1);border-radius:10px;padding:0 11px;font-size:13px;outline:none;box-sizing:border-box;";
       dateField.appendChild(dateInput);
     }
 
     const errorBox = document.createElement("div");
     errorBox.style.cssText =
-      "display:none;margin:4px 0 12px;padding:9px 10px;border:1px solid #fecaca;border-radius:9px;background:#fef2f2;color:#b91c1c;font-size:12px;";
+      "display:none;margin:4px 0 12px;padding:9px 10px;border:1px solid var(--pos-danger,#fecaca);border-radius:9px;background:color-mix(in srgb,var(--pos-danger,#b91c1c) 12%,var(--pos-surface,#fff));color:var(--pos-danger,#b91c1c);font-size:12px;";
     body.appendChild(errorBox);
 
     const footer = document.createElement("div");
@@ -1207,7 +1207,7 @@
     cancel.type = "button";
     cancel.textContent = "Cancel";
     cancel.style.cssText =
-      "height:40px;padding:0 14px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#334155;font-weight:700;cursor:pointer;";
+      "height:40px;padding:0 14px;border:1px solid var(--pos-line,#cbd5e1);border-radius:10px;background:var(--pos-surface,#fff);color:var(--pos-ink,#334155);font-weight:700;cursor:pointer;";
     cancel.addEventListener("click", closeCashierExpenseDialog);
     const submit = document.createElement("button");
     submit.type = "button";
@@ -2424,7 +2424,7 @@
         input.removeAttribute("disabled");
         input.classList.remove("cursor-not-allowed", "bg-gray-50");
         input.classList.add("bg-white");
-        input.title = "Editable by ProcessEdge POSNext Override";
+        input.title = "Rate can be edited";
 
         const warning = section.querySelector("p");
         if (warning && /locked|disabled/i.test(warning.textContent || "")) {

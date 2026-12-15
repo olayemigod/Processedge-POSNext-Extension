@@ -24,6 +24,7 @@ export function installPOSTheme(target, createThemeController) {
   if (!root || !user || typeof createThemeController !== "function") return null;
   const existing = installed.get(target);
   if (existing?.user === user) return existing.controller;
+  existing?.unsubscribe?.();
   existing?.controller.destroy?.();
   delete root.dataset.processedgePosTheme;
 
@@ -39,7 +40,15 @@ export function installPOSTheme(target, createThemeController) {
     if (typeof target[method] === "function") host[method] = target[method].bind(target);
   }
   const controller = createThemeController(host);
-  installed.set(target, { user, controller });
+  // Frappe UI's semantic surfaces and portalled dialogs use data-theme.
+  // Mirror the shared resolved appearance; never persist a second preference.
+  const syncNativeAppearance = () => {
+    const appearance = root.dataset.edgeAppearance;
+    if (appearance === "light" || appearance === "dark") root.dataset.theme = appearance;
+  };
+  syncNativeAppearance();
+  const unsubscribe = controller.subscribe?.(syncNativeAppearance);
+  installed.set(target, { user, controller, unsubscribe });
   root.dataset.processedgePosTheme = "1";
   return controller;
 }

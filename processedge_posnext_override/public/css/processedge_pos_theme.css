@@ -223,3 +223,67 @@
   background-color: color-mix(in srgb, var(--edge-color-info) 22%, var(--pos-surface)) !important;
 }
 :root[data-processedge-pos-theme="1"][data-edge-appearance="dark"] [data-processedge-offline-notice] { color: var(--edge-color-warning); }
+
+/* Native Frappe UI semantic surfaces (including teleported dialog panels).
+   The host adapter also activates Frappe UI's own data-theme palette. */
+:root[data-processedge-pos-theme="1"][data-edge-appearance="dark"] :is(.bg-surface-modal, .bg-surface-white, .bg-surface-cards, .dialog-content) {
+  background-color: var(--pos-surface) !important;
+  color: var(--pos-ink);
+}
+:root[data-processedge-pos-theme="1"][data-edge-appearance="dark"] :is(.bg-surface-gray-1, .bg-surface-menu-bar) {
+  background-color: var(--pos-panel) !important;
+}
+:root[data-processedge-pos-theme="1"][data-edge-appearance="dark"] :is(.text-ink-gray-7, .text-ink-gray-6, .text-ink-gray-5) {
+  color: var(--pos-ink-muted) !important;
+}
+:root[data-processedge-pos-theme="1"][data-edge-appearance="dark"] :is(.text-ink-gray-8, .text-ink-gray-9) {
+  color: var(--pos-ink) !important;
+}
+:root[data-processedge-pos-theme="1"][data-edge-appearance="dark"] .bg-blue-500.text-ink-white {
+  background-color: var(--pos-action) !important;
+  color: white !important;
+}
+:root[data-processedge-pos-theme="1"][data-edge-appearance="dark"] .bg-blue-500.text-ink-white:hover {
+  background-color: var(--pos-action-hover) !important;
+}
+
+/* Soft native gradients are backgrounds, not strong action fills.
+   Map by semantic family and preserve native hover/active behavior. */
+:root[data-processedge-pos-theme="1"][data-edge-appearance="dark"] :is(.from-blue-50, .from-blue-100, .from-indigo-50, .from-indigo-100, .from-purple-50, .from-purple-100, .from-violet-50, .from-cyan-50) {
+  background-image: none !important;
+  background-color: var(--pos-action-soft) !important;
+}
+:root[data-processedge-pos-theme="1"][data-edge-appearance="dark"] :is(.from-green-50, .from-green-100, .from-emerald-50, .from-teal-50) {
+  background-image: none !important;
+  background-color: color-mix(in srgb, var(--edge-color-success) 15%, var(--pos-surface)) !important;
+}
+:root[data-processedge-pos-theme="1"][data-edge-appearance="dark"] :is(.from-red-50, .from-red-100, .from-red-200) {
+  background-image: none !important;
+  background-color: color-mix(in srgb, var(--edge-color-danger) 15%, var(--pos-surface)) !important;
+}
+:root[data-processedge-pos-theme="1"][data-edge-appearance="dark"] :is(.from-amber-50, .from-yellow-50, .from-orange-50) {
+  background-image: none !important;
+  background-color: color-mix(in srgb, var(--edge-color-warning) 15%, var(--pos-surface)) !important;
+}
+:root[data-processedge-pos-theme="1"][data-edge-appearance="dark"] :is(.from-gray-50, .from-gray-100) {
+  background-image: none !important;
+  background-color: var(--pos-panel) !important;
+}
+/* Category scroller fades must remain directional and transparent. */
+:root[data-processedge-pos-theme="1"][data-edge-appearance="dark"] .from-white.via-white.to-transparent {
+  --tw-gradient-from: var(--pos-surface) var(--tw-gradient-from-position);
+  --tw-gradient-to: transparent var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--pos-surface) var(--tw-gradient-via-position), var(--tw-gradient-to);
+}
+:root[data-processedge-pos-theme="1"][data-edge-appearance="dark"] [data-processedge-posting-date-global] {
+  background: var(--pos-action-soft) !important;
+  border-color: var(--pos-line) !important;
+  color: var(--edge-color-info) !important;
+}
+:root[data-processedge-pos-theme="1"][data-edge-appearance="dark"] [data-processedge-posting-date-global] input {
+  background: transparent !important;
+  color: var(--pos-ink) !important;
+}
+:root[data-processedge-pos-theme="1"][data-edge-appearance="dark"] :is(.text-pos-action, .text-blue-500) {
+  color: var(--edge-color-info) !important;
+}
