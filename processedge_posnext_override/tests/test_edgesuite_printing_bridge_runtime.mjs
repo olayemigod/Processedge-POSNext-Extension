@@ -285,6 +285,57 @@ assert.equal(test.closingInvoiceSettlements(settlementSnapshot, {
     {reference: "SETTLED", status: "Partly Paid", outstanding_amount: 5000}],
 }).get("SETTLED").current, "Current payment: unavailable");
 
+// POSNext's native state remains authoritative. The warning must not
+// create another queue or mistake browser-only offline state for server failure.
+const serverOffline = {isOffline: true, manualOffline: false, serverOnline: false, browserOnline: true};
+const browserOffline = {isOffline: true, manualOffline: false, serverOnline: true, browserOnline: false};
+const manualOffline = {isOffline: true, manualOffline: true, serverOnline: true, browserOnline: true};
+assert.match(test.posOfflineNotice(serverOffline), /Offline mode active/);
+assert.match(test.posOfflineNotice(serverOffline), /server connection unavailable/i);
+assert.match(test.posOfflineNotice(browserOffline), /browser reports no connection/i);
+assert.doesNotMatch(test.posOfflineNotice(browserOffline), /server connection unavailable/i);
+assert.match(test.posOfflineNotice(manualOffline), /manual offline mode/i);
+assert.equal(test.posOfflineNotice({isOffline: false, serverOnline: true, browserOnline: true}), "");
+assert.equal(test.posOfflineNotice(null), "");
+assert.match(test.posOfflineNotice({isOffline: true}), /pending sync/i);
+assert.match(test.posOfflineNotice(serverOffline), /pending sync/i);
+
+// The native header is the only recognized mount point. Repeated patches
+// must not duplicate the warning, and native recovery must remove it.
+const noticeChildren = [];
+const nativeHeader = {
+  querySelector: (selector) => selector === "[data-processedge-offline-notice]"
+    ? noticeChildren[0] || null : null,
+  appendChild: (node) => noticeChildren.push(node),
+};
+let nativeOffline = true;
+const nativeStatusButton = {
+  getAttribute: (name) => name === "aria-label"
+    ? (nativeOffline ? "Offline mode active" : "Online mode active") : null,
+  closest: (selector) => selector === "div.sticky.top-0" ? nativeHeader : null,
+};
+documentObject.querySelectorAll = () => [nativeStatusButton];
+documentObject.createElement = () => ({
+  textContent: "", style: {}, setAttribute() {},
+  remove() { noticeChildren.splice(noticeChildren.indexOf(this), 1); },
+});
+test.patchPOSOfflineNotice({detail: serverOffline});
+assert.equal(noticeChildren.length, 1);
+assert.match(noticeChildren[0].textContent, /server connection unavailable/i);
+test.patchPOSOfflineNotice();
+assert.equal(noticeChildren.length, 1);
+nativeOffline = false;
+test.patchPOSOfflineNotice({detail: {isOffline: false}});
+assert.equal(noticeChildren.length, 0);
+nativeOffline = true;
+test.patchPOSOfflineNotice();
+assert.equal(noticeChildren.length, 1);
+nativeOffline = false;
+test.patchPOSOfflineNotice();
+assert.equal(noticeChildren.length, 0);
+delete documentObject.createElement;
+delete documentObject.querySelectorAll;
+
 // Default zero is not evidence that a cashier counted a payment method.
 const countInput = { value: "0", disabled: false };
 assert.equal(test.reviewCountedActual(countInput, false), null);
