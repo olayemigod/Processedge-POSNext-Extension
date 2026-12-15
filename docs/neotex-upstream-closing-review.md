@@ -80,3 +80,18 @@ loopback-only browser behavior. Historical invoice history displays
 NHQ-SI-26-07440 as Paid and NHQ-SI-26-07441 as Partly Paid; closing-review
 current versus original tender presentation remains a separate pending test.
 No upstream POSNext, shared EdgeSuite, Frappe/ERPNext or production changes.
+
+
+#### Guided RetailEdge cashier expense follow-up (DM-10)
+
+The separate RetailEdge Record Cashier Expense modal has white cashier,
+company, branch, open-shift and cash-summary tiles in dark appearance.
+Unlike the POS extension expense form, this is
+`SimpleCashierExpenseDialog.vue` inside the shared EdgeModal. Its local
+styles used legacy surface/text aliases with light fallbacks. Replace
+those aliases with shared EdgeSuite semantic surface, border, ink and
+danger tokens, pair the value foreground explicitly, and keep expense
+category, draft, submission and permission logic intact. Test coverage
+added before the style fix. RetailEdge candidate `38b306120fddd8c1da4dc99f72c6d63cbd07fdeb` includes
+this follow-up; verify this modal in light and dark appearance along with
+the standalone POS expense form in the same recovery browser sweep.
