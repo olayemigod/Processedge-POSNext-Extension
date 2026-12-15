@@ -245,6 +245,46 @@ assert.equal(test.summarizeClosingReview(reviewSnapshot.rows,
   new Map([["Cash", ""], ["Moniepoint", "4500"]])), null);
 assert.equal(JSON.stringify(reviewPayload), beforeReview);
 
+// The native amounts describe original tender, not today's settlement.
+const settlementPreview = {message: {
+  ...reviewPayload.message,
+  pos_transactions: [
+    {sales_invoice: "SETTLED", collected_amount: 5000, outstanding_amount: 5000},
+    {sales_invoice: "PARTIAL", collected_amount: 5000, outstanding_amount: 5000},
+    {sales_invoice: "RETURN", is_return: 1, collected_amount: -1000, outstanding_amount: 0},
+    {pos_invoice: "POS-ONLY", collected_amount: 100, outstanding_amount: 200},
+  ],
+}};
+const beforeSettlement = JSON.stringify(settlementPreview);
+const settlementSnapshot = test.extractClosingReviewNative(settlementPreview, "OS-1");
+const settlements = test.closingInvoiceSettlements(settlementSnapshot, {
+  opening_shift: "OS-1", pos_profile: "Profile", currency: "NGN",
+  invoice_statuses: [
+    {reference: "SETTLED", status: "Paid", outstanding_amount: 0},
+    {reference: "PARTIAL", status: "Partly Paid", outstanding_amount: 5000},
+    {reference: "RETURN", status: "Return", outstanding_amount: -1000},
+    {reference: "OTHER", status: "Paid", outstanding_amount: 0},
+  ],
+});
+assert.equal(settlements.get("SETTLED").current, "Current payment: Paid — NGN 0.00 outstanding");
+assert.equal(settlements.get("PARTIAL").current, "Current payment: Partially Paid — NGN 5,000.00 outstanding");
+assert.match(settlements.get("SETTLED").historical, /Untendered at sale: NGN 5,000.00/);
+assert.equal(settlements.has("RETURN"), false);
+assert.equal(settlements.has("OTHER"), false);
+assert.equal(settlements.has("POS-ONLY"), false);
+assert.equal(JSON.stringify(settlementPreview), beforeSettlement);
+const unknown = test.closingInvoiceSettlements(settlementSnapshot, null);
+assert.equal(unknown.get("SETTLED").current, "Current payment: unavailable");
+assert.equal(test.closingInvoiceSettlements(settlementSnapshot, {
+  opening_shift: "OTHER", pos_profile: "Profile", currency: "NGN",
+  invoice_statuses: [{reference: "SETTLED", status: "Paid", outstanding_amount: 0}],
+}).get("SETTLED").current, "Current payment: unavailable");
+assert.equal(test.closingInvoiceSettlements(settlementSnapshot, {
+  opening_shift: "OS-1", pos_profile: "Profile", currency: "NGN",
+  invoice_statuses: [{reference: "SETTLED", status: "Paid", outstanding_amount: 0},
+    {reference: "SETTLED", status: "Partly Paid", outstanding_amount: 5000}],
+}).get("SETTLED").current, "Current payment: unavailable");
+
 // Default zero is not evidence that a cashier counted a payment method.
 const countInput = { value: "0", disabled: false };
 assert.equal(test.reviewCountedActual(countInput, false), null);
