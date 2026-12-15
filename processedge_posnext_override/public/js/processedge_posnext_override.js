@@ -2816,7 +2816,58 @@
     });
   }
 
+  // Present the pinned POSNext connectivity state without duplicating its
+  // server monitor, offline queue, checkout guards or reconnection logic.
+  let lastPOSOfflineState = null;
+
+  function posOfflineNotice(state) {
+    if (state?.isOffline !== true) return "";
+    const reason = state.manualOffline === true ? "Manual offline mode is enabled. " :
+      state.serverOnline === false ? "Server connection unavailable. " :
+      state.browserOnline === false ? "Your browser reports no connection. " : "";
+    return "Offline mode active — " + reason +
+      "Sales saved offline are pending sync. Server-dependent actions may be unavailable.";
+  }
+
+  function patchPOSOfflineNotice(event) {
+    if (!isPOSPage() || typeof document.createElement !== "function") return;
+    const detail = event?.detail;
+    if (typeof detail?.isOffline === "boolean") lastPOSOfflineState = detail;
+
+    // Use the existing accessible header control as the version-scoped
+    // mount contract. No independent decision about whether to accept sales.
+    const controls = Array.from(document.querySelectorAll(
+      'button[aria-label="Offline mode active"], button[aria-label="Online mode active"]'
+    ));
+    if (controls.length !== 1) return;
+    const control = controls[0];
+    const header = control.closest("div.sticky.top-0");
+    if (!header) return;
+    const nativeOffline = control.getAttribute("aria-label") === "Offline mode active";
+    const state = typeof detail?.isOffline === "boolean" ? detail :
+      lastPOSOfflineState?.isOffline === nativeOffline ? lastPOSOfflineState :
+      { isOffline: nativeOffline };
+    const message = posOfflineNotice(state);
+    let notice = header.querySelector("[data-processedge-offline-notice]");
+    if (!message) {
+      notice?.remove();
+      return;
+    }
+    if (!notice) {
+      notice = document.createElement("div");
+      notice.setAttribute("data-processedge-offline-notice", "");
+      notice.setAttribute("role", "status");
+      notice.setAttribute("aria-live", "polite");
+      notice.className = "px-3 py-2 text-sm font-semibold text-pos-ink";
+      notice.style.borderBlockStart = "1px solid currentColor";
+      notice.style.overflowWrap = "anywhere";
+      header.appendChild(notice);
+    }
+    reviewText(notice, message);
+  }
+
   function patchUI() {
+    patchPOSOfflineNotice();
     patchClosingCashReceivedLabel();
     patchClosingReview();
     ensureClosingHintFallback();
@@ -2990,6 +3041,8 @@
       return;
     }
 
+    window.addEventListener("offlineStateChange", patchPOSOfflineNotice);
+    patchPOSOfflineNotice();
     await loadSettings();
     await loadCashierExpenseBridge();
     patchFetch();
@@ -3019,6 +3072,8 @@
       extractClosingReviewNative,
       closingInvoiceSettlements,
       patchClosingInvoiceSettlements,
+      posOfflineNotice,
+      patchPOSOfflineNotice,
       summarizeClosingReview,
       reviewCountedActual,
       closingReviewLines,
