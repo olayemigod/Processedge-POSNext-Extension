@@ -1756,17 +1756,22 @@
     if (!rows.length || actualByMode.size !== rows.length) return null;
     let over = 0;
     let short = 0;
+    let totalActual = 0;
     for (const row of rows) {
       const actual = reviewAmount(actualByMode.get(row.mode));
       if (actual === null || actual < 0) return null;
-      const diff = Math.round(actual * 100) - Math.round(row.expected * 100);
-      if (!Number.isSafeInteger(diff)) return null;
+      const expected = reviewAmount(row.expected);
+      if (expected === null) return null;
+      const cents = Math.round(actual * 100);
+      const diff = cents - Math.round(expected * 100);
+      if (!Number.isSafeInteger(cents) || !Number.isSafeInteger(diff)) return null;
+      totalActual += cents;
       if (diff > 0) over += diff;
       else short -= diff;
     }
-    if (!Number.isSafeInteger(over + short)) return null;
+    if (!Number.isSafeInteger(over + short) || !Number.isSafeInteger(totalActual)) return null;
     return { net: (over - short) / 100, over: over / 100,
-      short: short / 100, absolute: (over + short) / 100 };
+      short: short / 100, absolute: (over + short) / 100, totalActual: totalActual / 100 };
   }
 
   function reviewText(node, text) {
@@ -1832,7 +1837,18 @@
     return cards;
   }
 
-  function patchReviewPaymentCard(row, counted) {
+  function reviewPaymentVariance(expectedValue, actualValue) {
+    const expected = reviewAmount(expectedValue);
+    const actual = reviewAmount(actualValue);
+    if (expected === null || actual === null || actual < 0) return "";
+    const difference = Math.round(actual * 100) - Math.round(expected * 100);
+    if (!Number.isSafeInteger(difference)) return "";
+    if (difference === 0) return "Balanced";
+    return (difference > 0 ? "Overage: " : "Shortage: ") +
+      reviewNumber(Math.abs(difference) / 100);
+  }
+
+  function patchReviewPaymentCard(row, counted, liveVariance = "") {
     const { card, heading } = row;
     // Leave Vue's original classes, data and submit logic untouched. Neutral
     // paint is reversible and applied only to an explicitly identified card.
@@ -1857,9 +1873,21 @@
     }
     if (counted && pending) pending.remove();
 
+    // Native Input may update Vue's model only on change/blur. While editing,
+    // use a separate entered-value preview; never set the native model or input.
+    let live = card.querySelector("[data-processedge-live-payment-variance]");
+    if (liveVariance && !live) {
+      live = document.createElement("p");
+      live.setAttribute("data-processedge-live-payment-variance", "");
+      live.className = "text-sm font-medium";
+      heading.insertAdjacentElement("afterend", live);
+    }
+    if (liveVariance) reviewText(live, "Entered variance — " + liveVariance);
+    else if (live) live.remove();
+
     for (const badge of card.querySelectorAll("div.flex-shrink-0 > span")) {
       if (/^(✓\s*Balanced|Over\s|Short\s)/.test(String(badge.textContent || "").trim())) {
-        reviewHide(badge.parentElement, !counted);
+        reviewHide(badge.parentElement, !counted || Boolean(liveVariance));
       }
     }
     for (const label of card.querySelectorAll("p")) {
@@ -1868,7 +1896,7 @@
       // The same native discrepancy text is used for every payment method.
       // Generic labels work for cash and noncash without guessing from names.
       reviewText(label, text === "Cash Over" || text === "Overage" ? "Overage" : "Shortage");
-      reviewHide(label.closest("div.mt-2.rounded-lg"), !counted);
+      reviewHide(label.closest("div.mt-2.rounded-lg"), !counted || Boolean(liveVariance));
     }
   }
 
@@ -1917,7 +1945,9 @@
       const finalAmount = Boolean(reviewLabel(row.card, "Final Amount", "div"));
       const amount = reviewCountedActual(row.input,
         closingCountEvents.get(row.input) === generationNow, finalAmount);
-      patchReviewPaymentCard(row, amount !== null);
+      const expected = matchingSnapshot?.rows.find(item => item.mode === row.mode)?.expected;
+      const liveVariance = finalAmount || amount === null ? "" : reviewPaymentVariance(expected, amount);
+      patchReviewPaymentCard(row, amount !== null, liveVariance);
       if (amount !== null) actual.set(row.mode, amount);
     }
 
@@ -1941,14 +1971,18 @@
     if (totalActual?.tagName === "P") {
       let countHint = totalActualLabel.parentElement.querySelector("[data-processedge-total-count-status]");
       const incomplete = total > 0 && actual.size < total;
-      reviewHide(totalActual, incomplete);
-      if (incomplete && !countHint) {
+      const editing = cards.some(row => !row.input.disabled);
+      const liveTotal = editing && summary ? summary.totalActual : null;
+      const showHint = incomplete || liveTotal !== null;
+      reviewHide(totalActual, showHint);
+      if (showHint && !countHint) {
         countHint = document.createElement("p");
         countHint.setAttribute("data-processedge-total-count-status", "");
         countHint.className = "text-sm font-medium";
         totalActual.insertAdjacentElement("afterend", countHint);
       }
       if (incomplete) reviewText(countHint, "Counting pending");
+      else if (liveTotal !== null) reviewText(countHint, reviewNumber(liveTotal) + " — Entered");
       else if (countHint) countHint.remove();
     }
 
@@ -3076,6 +3110,7 @@
       patchPOSOfflineNotice,
       summarizeClosingReview,
       reviewCountedActual,
+      reviewPaymentVariance,
       closingReviewLines,
       patchClosingReview,
       patchClosingCashReceivedLabel,
