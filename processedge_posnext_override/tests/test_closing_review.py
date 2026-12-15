@@ -75,3 +75,51 @@ def test_unknown_and_zero_are_distinct():
     assert module.get_current_receivables("OS-1")["current_outstanding"] is None
     provider.return_value["shift"]["outstanding_total"] = 0
     assert module.get_current_receivables("OS-1")["current_outstanding"] == 0
+
+
+def test_current_invoice_statuses_are_complete_shift_data_not_recent_activity():
+    module, frappe, shift, provider = _load()
+    statuses = [
+        {"reference": "INV-SETTLED", "status": "Paid", "outstanding_amount": 0},
+        {"reference": "INV-PARTIAL", "status": "Partly Paid", "outstanding_amount": 5000},
+    ] + [
+        {"reference": f"INV-{i}", "status": "Paid", "outstanding_amount": 0}
+        for i in range(51)
+    ]
+    provider.return_value["shift"]["invoice_statuses"] = [
+        {**row, "private": "not returned"} for row in statuses
+    ]
+    provider.return_value["recent_activity"] = [
+        {"reference": "OTHER-SHIFT", "status": "Paid"}
+    ]
+    result = module.get_current_receivables("OS-1", include_invoice_statuses=True)
+    assert result["invoice_statuses"] == statuses
+    assert result["current_outstanding"] == 5000
+    assert result["outstanding_count"] == 1
+    assert len(result["invoice_statuses"]) == 53
+    shift.check_permission.assert_called_once_with("read")
+    provider.assert_called_once_with(include_shift_invoice_statuses=True)
+
+
+def test_current_invoice_statuses_do_not_fall_back_to_daily_activity():
+    module, frappe, shift, provider = _load()
+    provider.return_value["recent_activity"] = [
+        {"reference": "OTHER-SHIFT", "status": "Paid", "outstanding_amount": 0}
+    ]
+    result = module.get_current_receivables("OS-1", include_invoice_statuses=True)
+    assert result["invoice_statuses"] is None
+
+
+def test_current_invoice_statuses_require_same_authorized_shift():
+    module, frappe, shift, provider = _load()
+    provider.return_value["shift"]["opening_shift"] = "OTHER-SHIFT"
+    with pytest.raises(PermissionError):
+        module.get_current_receivables("OS-1", include_invoice_statuses=True)
+
+
+def test_current_invoice_statuses_preserve_native_read_denial():
+    module, frappe, shift, provider = _load()
+    shift.check_permission.side_effect = PermissionError
+    with pytest.raises(PermissionError):
+        module.get_current_receivables("OS-1", include_invoice_statuses=True)
+    provider.assert_not_called()
