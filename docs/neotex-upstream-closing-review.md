@@ -32,3 +32,51 @@ Test-first evidence: backend CI run 49620920005 failed on the four new missing-c
 - UX-01: pinned native closing dialog uses Frappe UI Input model updates for totals and per-method difference; recovery QA observed delayed native display until blur. Use entered DOM values only for the separate editable review preview with exact shift/mode identity, preserving native model, final-report controls, submission and accounting. Initial CI 49624901014 reproduced the missing entered-total calculation. Candidate 96afb1912dec2dbb885df0ef975057732af52f47 adds immediate entered total and per-method variance. Expected cash 47,500 / actual 48,000, expected Moniepoint 100,000 / actual 99,500: total actual 147,500, net zero, overage 500, shortage 500, absolute variance 1,000. Re-edit without blur, zero/blank/negative entry, blind mode, and final submitted figures require verification.
 
 Stop adding unrelated features. Consolidate the immutable combined candidate, inspect all final CI results (earlier superseded integrated runs may be cancelled), verify real-site migrations, permissions and asset build on the disposable site, and complete recovery browser acceptance before requesting merge or Production authority. A successful quick CI is not a release gate by itself. No Production changes authorized.
+
+
+### 2026-12-15 consolidated recovery browser theme follow-up
+
+The recovery site on Frappe/ERPNext 16.61.0 passed migration and the
+read-only integrated probe (the recovery composition does not install the
+standalone Payments app). The original EdgeSuite branch chip and My Work
+shift-open badge were visibly corrected; all eight cash custody amounts
+matched the existing scenario.
+
+The POS main screen followed the selected appearance but its native Frappe
+UI Dialog surfaces, neutral buttons, light gradient headers, cart total,
+category edge fades, posting-date control, and extension cashier-expense
+form were not consistently dark. Screenshots covered shift opening, draft
+invoices, invoice history, return invoice, shift history, customer creation,
+POS settings and cashier expenses. This is one bounded theme follow-up to
+the existing recovery PR, not an upstream lifecycle change.
+
+- Native Frappe UI uses the `data-theme` host attribute. Mirror the
+  EdgeSuite controller's resolved appearance on the standalone POS root
+  (including subscription changes); keep the same per-user preference and
+  do not write a second storage preference.
+- Map the observed native semantic modal and light-gradient families to
+  the existing EdgeSuite-backed POS tokens. Preserve directional category
+  fades, saturated primary actions and disabled/permission behavior.
+- Use the same POS surface/ink/line tokens for the extension-owned expense
+  form and posting-date presentation. No change to expense authorization,
+  document posting, shift closure or payment calculations.
+- RetailEdge candidate `031b006c7be61a069243771312272f4e7898ab5a` separates dark accent foregrounds from
+  primary action fills for Business Hub labels/links, date preset and branch
+  icon. The existing branch badge correction remains in place.
+
+Regression proof: the new runtime test failed on the original candidate
+because the native dark theme attribute was undefined (CI 49635959238).
+The POS theme correction at `1955910f9b634fcd3a923cfa41cc9efffbae863d` passed executable JavaScript
+runtime checks and all 94 Python tests (CI 49636326241).
+Re-run the exact combined candidate gates before any further recovery
+installation. Static/runtime contract checks are not evidence that each
+actual native dialog renders correctly; recheck all listed surfaces in both
+appearances, plus payment and closing review, at the recovery browser gate.
+
+The observed native offline state and empty item list need separate
+connectivity/cache evidence on the isolated site; do not bypass offline
+transaction restrictions or infer a production connectivity defect from
+loopback-only browser behavior. Historical invoice history displays
+NHQ-SI-26-07440 as Paid and NHQ-SI-26-07441 as Partly Paid; closing-review
+current versus original tender presentation remains a separate pending test.
+No upstream POSNext, shared EdgeSuite, Frappe/ERPNext or production changes.

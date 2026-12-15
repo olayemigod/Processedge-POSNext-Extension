@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      RETAILEDGE_SHA: 69a56ba3195d1308fe863848ee4084c721330b65
+      RETAILEDGE_SHA: 031b006c7be61a069243771312272f4e7898ab5a
       EDGESUITE_SHA: d50920b005da8dcf1bd1e35c1c88be8afedecfbf
       POSNEXT_SHA: 1858667d10e2374210348fa7fb25b54f0cbbe7c1
       PAYMENTS_SHA: cca07d9f9392e2ea0e521c5975151db9e4b6c321
@@ -63,7 +63,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: olayemigod/RetailEdge
-          ref: 69a56ba3195d1308fe863848ee4084c721330b65
+          ref: 031b006c7be61a069243771312272f4e7898ab5a
           path: retailedge-source
 
       - name: Check out governed EdgeSuite UI candidate
