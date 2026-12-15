@@ -4,9 +4,29 @@ from math import isfinite
 import frappe
 
 
+def _invoice_statuses(rows):
+    """Return only validated display fields; missing or ambiguous data stays unknown."""
+    if not isinstance(rows, list):
+        return None
+    result, seen = [], set()
+    for row in rows:
+        if not isinstance(row, dict):
+            return None
+        reference, status = row.get("reference"), row.get("status")
+        amount = row.get("outstanding_amount")
+        if (not isinstance(reference, str) or not reference.strip() or reference in seen
+                or not isinstance(status, str) or not status.strip()
+                or isinstance(amount, bool) or not isinstance(amount, (float, int))
+                or not isfinite(amount)):
+            return None
+        seen.add(reference)
+        result.append({"reference": reference, "status": status, "outstanding_amount": amount})
+    return result
+
+
 @frappe.whitelist()
-def get_current_receivables(opening_shift):
-    """Return an aggregate for the current cashier's exact authorized open shift.
+def get_current_receivables(opening_shift, include_invoice_statuses=False):
+    """Return an aggregate and optional settlement detail for the exact authorized shift.
 
     Do not call POSNext's closing-data builder, which may submit printed drafts.
     This endpoint performs no posting or shift transition and does not grant
@@ -20,11 +40,15 @@ def get_current_receivables(opening_shift):
     if shift.user != frappe.session.user or shift.docstatus != 1 or shift.status != "Open":
         frappe.throw(frappe._("Only your own open shift can be reviewed."), frappe.PermissionError)
 
+    include_details = include_invoice_statuses is True or include_invoice_statuses in ("1", "true", 1)
     if "retailedge" not in frappe.get_installed_apps():
-        return {"opening_shift": opening_shift, "pos_profile": shift.pos_profile,
-                "currency": "", "current_outstanding": None, "outstanding_count": None}
+        result = {"opening_shift": opening_shift, "pos_profile": shift.pos_profile,
+                  "currency": "", "current_outstanding": None, "outstanding_count": None}
+        if include_details:
+            result["invoice_statuses"] = None
+        return result
     provider = frappe.get_attr("retailedge.cashier_self_service.get_my_cashier_activity")
-    activity = provider()
+    activity = provider(include_shift_invoice_statuses=True) if include_details else provider()
     scoped = activity.get("shift") or {}
     if (activity.get("user") != frappe.session.user
             or activity.get("company") != shift.company
@@ -36,10 +60,13 @@ def get_current_receivables(opening_shift):
     count = scoped.get("outstanding_count")
     if amount is not None and (not isfinite(float(amount)) or float(amount) < 0):
         amount, count = None, None
-    return {
+    result = {
         "opening_shift": opening_shift,
         "pos_profile": shift.pos_profile,
         "currency": activity.get("currency") or "",
         "current_outstanding": amount,
         "outstanding_count": count,
     }
+    if include_details:
+        result["invoice_statuses"] = _invoice_statuses(scoped.get("invoice_statuses"))
+    return result
