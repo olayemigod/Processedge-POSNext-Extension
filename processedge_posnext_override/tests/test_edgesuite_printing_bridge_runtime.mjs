@@ -379,6 +379,23 @@ assert.equal(test.reviewCountedActual({value: "500", disabled: true}, true), 500
   "a confirmed value remains confirmed while submission is pending");
 assert.equal(test.reviewCountedActual({value: "0", disabled: false}, false, true), null,
   "the final-amount label alone does not establish a submitted count");
+// Reconciliation display must reflect typed amounts before native blur/update.
+const recoveryRows = [{mode: "Cash", expected: 47500}, {mode: "Moniepoint", expected: 100000}];
+const recoveryAmounts = new Map([["Cash", "48000"], ["Moniepoint", "99500"]]);
+const liveReview = test.summarizeClosingReview(recoveryRows, recoveryAmounts);
+assert.equal(liveReview.totalActual, 147500);
+assert.equal(liveReview.net, 0);
+assert.equal(liveReview.absolute, 1000);
+assert.equal(test.reviewPaymentVariance(47500, 48000), "Overage: 500.00");
+assert.equal(test.reviewPaymentVariance(100000, 99500), "Shortage: 500.00");
+assert.equal(test.reviewPaymentVariance(100000, 100000), "Balanced");
+assert.equal(test.reviewPaymentVariance(100000, null), "");
+assert.equal(test.reviewPaymentVariance(100000, ""), "");
+assert.equal(test.reviewPaymentVariance(100000, -1), "");
+assert.equal(test.summarizeClosingReview(recoveryRows, new Map([["Cash", "48000"]])), null);
+recoveryAmounts.set("Cash", "47500");
+assert.equal(test.summarizeClosingReview(recoveryRows, recoveryAmounts).totalActual, 147000);
+assert.equal(test.summarizeClosingReview(recoveryRows, recoveryAmounts).net, -500);
 const lines = test.closingReviewLines(variance);
 assert.equal(lines.length, 5);
 assert.match(lines[0], /Net variance: 0/);
