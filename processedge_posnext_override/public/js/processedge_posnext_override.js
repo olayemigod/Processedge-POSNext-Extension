@@ -1613,7 +1613,141 @@
     }));
     if (!rows.length || rows.some(row => !row.mode || row.expected === null) ||
         new Set(rows.map(row => row.mode)).size !== rows.length) return null;
-    return { shiftName, posProfile: data.pos_profile, rows };
+    // The native invoice amounts are historical tender figures. Keep them
+    // immutable, and use exact Sales Invoice references for the separate
+    // current-settlement display. POS Invoice and return rows stay native.
+    const invoices = [];
+    const seen = new Set();
+    for (const invoice of Array.isArray(data.pos_transactions) ? data.pos_transactions : []) {
+      const reference = invoice.sales_invoice;
+      if (typeof reference !== "string" || !reference || invoice.pos_invoice ||
+          Number(invoice.is_return || 0) || invoice.return_against) continue;
+      const untendered = reviewAmount(invoice.outstanding_amount);
+      const collected = reviewAmount(invoice.collected_amount);
+      if (seen.has(reference) || untendered === null || collected === null) {
+        return { shiftName, posProfile: data.pos_profile, rows, invoices: [] };
+      }
+      seen.add(reference);
+      invoices.push({ reference, untendered, collected });
+    }
+    return { shiftName, posProfile: data.pos_profile, rows, invoices };
+  }
+
+  function closingInvoiceSettlements(snapshot, result) {
+    const output = new Map();
+    if (!snapshot) return output;
+    const authorized = result?.opening_shift === snapshot.shiftName &&
+      result?.pos_profile === snapshot.posProfile &&
+      typeof result.currency === "string" && Boolean(result.currency.trim());
+    const currency = authorized ? result.currency + " " : "";
+    const details = new Map();
+    const ambiguous = new Set();
+    if (authorized && Array.isArray(result.invoice_statuses)) {
+      for (const row of result.invoice_statuses) {
+        if (!row || typeof row.reference !== "string") continue;
+        if (details.has(row.reference) || ambiguous.has(row.reference)) {
+          ambiguous.add(row.reference);
+          details.delete(row.reference);
+          continue;
+        }
+        const outstanding = reviewAmount(row.outstanding_amount);
+        if (typeof row.status !== "string" || !row.status.trim() ||
+            outstanding === null || typeof row.outstanding_amount !== "number") {
+          ambiguous.add(row.reference);
+          continue;
+        }
+        details.set(row.reference, { status: row.status, outstanding });
+      }
+    }
+    for (const invoice of snapshot.invoices || []) {
+      const detail = details.get(invoice.reference);
+      // Never derive current status from original tender or guess a status
+      // for invoices absent from the authorized current-shift response.
+      const status = detail?.status === "Partly Paid" ? "Partially Paid" : detail?.status;
+      output.set(invoice.reference, {
+        current: detail
+          ? "Current payment: " + status + " — " + currency +
+            reviewNumber(detail.outstanding) + " outstanding"
+          : "Current payment: unavailable",
+        historical: invoice.untendered > 0
+          ? (invoice.collected > 0 ? "Partially paid at sale" : "On account at sale") +
+            " — Untendered at sale: " + currency + reviewNumber(invoice.untendered)
+          : "",
+      });
+    }
+    return output;
+  }
+
+  function patchClosingInvoiceSettlements(dialog, settlements) {
+    const marker = "[data-processedge-invoice-settlement]";
+    const hidden = "[data-processedge-invoice-historical-hidden]";
+    const keep = new Set();
+    const keepHidden = new Set();
+    const heading = reviewLabel(dialog, "Invoice Details", "h3");
+    const section = heading?.closest("button")?.parentElement;
+    function hideHistorical(node) {
+      if (!node) return;
+      keepHidden.add(node);
+      if (!node.hasAttribute("data-processedge-invoice-historical-hidden")) {
+        node.setAttribute("data-processedge-invoice-historical-hidden", node.style.display);
+        node.style.display = "none";
+      }
+    }
+    function patchRow(referenceNode, target, row) {
+      const reference = String(referenceNode?.textContent || "").trim();
+      const entry = settlements?.get(reference);
+      if (!entry || !target) return;
+      let note = target.querySelector(marker);
+      if (!note) {
+        note = document.createElement("div");
+        note.setAttribute("data-processedge-invoice-settlement", "");
+        note.className = "text-xs font-medium";
+        note.style.whiteSpace = "pre-line";
+        note.style.overflowWrap = "anywhere";
+        target.appendChild(note);
+      }
+      keep.add(note);
+      reviewText(note, [entry.current, entry.historical].filter(Boolean).join("\n"));
+      // Native badges and unpaid figures reflect the sale, not settlement.
+      // Hide only recognized historical copy when the replacement is present.
+      if (entry.historical) {
+        for (const badge of (referenceNode.parentElement === target ? target :
+          (target === row ? referenceNode.parentElement : target)).querySelectorAll("span")) {
+          if (["Partially Paid", "On Account"].includes(String(badge.textContent || "").trim())) {
+            hideHistorical(badge);
+          }
+        }
+        for (const amount of row.querySelectorAll("div.text-amber-700")) {
+          if (String(amount.textContent || "").trim().startsWith("Unpaid:")) {
+            hideHistorical(amount);
+          }
+        }
+      }
+    }
+    if (section && settlements?.size) {
+      for (const row of section.querySelectorAll("tbody > tr")) {
+        const cells = row.querySelectorAll("td");
+        if (cells.length !== 5) continue;
+        patchRow(cells[0].querySelector("span"), cells[1], row);
+      }
+      for (const row of section.querySelectorAll('[class~="md:hidden"] > div')) {
+        const identity = row.querySelector("div.flex.items-center.gap-2");
+        // Mobile header is flex; put the multiline note below it, not inside
+        // the compact invoice/amount header.
+        if (!identity) continue;
+        const reference = String(identity.querySelector("span")?.textContent || "").trim();
+        if (!settlements.has(reference)) continue;
+        patchRow(identity.querySelector("span"), row, row);
+      }
+    }
+    for (const node of dialog.querySelectorAll(marker)) {
+      if (!keep.has(node)) node.remove();
+    }
+    for (const node of dialog.querySelectorAll(hidden)) {
+      if (keepHidden.has(node)) continue;
+      node.style.display = node.getAttribute("data-processedge-invoice-historical-hidden") || "";
+      node.removeAttribute("data-processedge-invoice-historical-hidden");
+    }
   }
 
   function summarizeClosingReview(rows, actualByMode) {
@@ -1823,9 +1957,15 @@
     const gross = reviewLabel(dialog, "Gross Sales", "div");
     const profile = snapshot?.posProfile;
     if (!gross || !shiftName || !snapshot || snapshot.shiftName !== shiftName ||
-        !profile || !String(dialog.textContent || "").includes(profile)) return;
+        !profile || !String(dialog.textContent || "").includes(profile)) {
+      patchClosingInvoiceSettlements(dialog, null);
+      return;
+    }
     const grossCard = gross.parentElement;
-    if (!grossCard?.parentElement?.classList.contains("grid")) return;
+    if (!grossCard?.parentElement?.classList.contains("grid")) {
+      patchClosingInvoiceSettlements(dialog, null);
+      return;
+    }
     for (const [oldLabel, newLabel] of [["Collected", "Original invoice tender"],
       ["Money taken", "Net tender on invoices"], ["On Account", "Untendered at sale"],
       ["Not collected", "Invoiced less original tender"]]) {
@@ -1844,13 +1984,16 @@
     const generation = STATE.closingReviewGeneration;
     if (state?.shiftName === shiftName && state.generation === generation) {
       reviewText(due, state.message);
+      patchClosingInvoiceSettlements(dialog, state.settlements);
       return;
     }
-    state = { shiftName, generation, message: "Current outstanding: loading…" };
+    state = { shiftName, generation, message: "Current outstanding: loading…",
+      settlements: closingInvoiceSettlements(snapshot, null) };
     closingReviewStates.set(dialog, state);
     reviewText(due, state.message);
+    patchClosingInvoiceSettlements(dialog, state.settlements);
     callAPI("processedge_posnext_override.overrides.closing_review.get_current_receivables",
-      { opening_shift: shiftName }).then(result => {
+      { opening_shift: shiftName, include_invoice_statuses: "1" }).then(result => {
       if (closingReviewStates.get(dialog) !== state || !dialog.isConnected ||
           STATE.closingReviewGeneration !== generation ||
           currentPOSOpeningShiftName() !== shiftName) return;
@@ -1859,6 +2002,7 @@
         balance !== null && balance >= 0 && result.currency
         ? "Current outstanding: " + result.currency + " " + reviewNumber(balance) + " — Amount still owed"
         : "Current outstanding: unavailable";
+      state.settlements = closingInvoiceSettlements(snapshot, result);
       patchClosingReview();
     }).catch(() => {
       if (closingReviewStates.get(dialog) !== state || !dialog.isConnected ||
@@ -2873,6 +3017,8 @@
       isLocalOnlyReceiptName,
       extractAdjustedCashReceipts,
       extractClosingReviewNative,
+      closingInvoiceSettlements,
+      patchClosingInvoiceSettlements,
       summarizeClosingReview,
       reviewCountedActual,
       closingReviewLines,
