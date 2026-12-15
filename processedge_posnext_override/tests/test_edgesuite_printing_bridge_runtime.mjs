@@ -236,17 +236,32 @@ const themeTarget = {
   setTimeout, clearTimeout,
 };
 let sharedThemeCalls = 0;
+let appearanceListener;
 const sharedThemeFactory = (target) => {
   sharedThemeCalls++;
   assert.equal(target.frappe.session.user, "cashier@example.com");
   assert.equal(target.document, themeTarget.document);
   assert.equal(target.localStorage, themeTarget.localStorage);
   target.document.documentElement.dataset.edgeAppearance = "dark";
-  return { destroy() {} };
+  return { destroy() {}, subscribe(listener) { appearanceListener = listener; return () => {}; } };
 };
 assert.ok(installPOSTheme(themeTarget, sharedThemeFactory));
 assert.equal(themeRoot.dataset.processedgePosTheme, "1");
 assert.equal(themeRoot.dataset.edgeAppearance, "dark");
+assert.equal(themeRoot.dataset.theme, "dark", "frappe-ui semantic dialog tokens follow EdgeSuite");
+themeRoot.dataset.edgeAppearance = "light";
+appearanceListener();
+assert.equal(themeRoot.dataset.theme, "light");
+themeRoot.dataset.edgeAppearance = "dark";
+appearanceListener();
+assert.equal(themeRoot.dataset.theme, "dark");
+const posThemeCSS = await readFile(new URL("../public/css/processedge_pos_theme.css", import.meta.url), "utf8");
+assert.match(posThemeCSS, /\.bg-surface-modal/);
+assert.match(posThemeCSS, /\.from-blue-50/);
+assert.match(posThemeCSS, /\.from-white/);
+assert.match(posThemeCSS, /\[data-processedge-posting-date-global\]/);
+assert.match(source, /background:var\(--pos-surface,/);
+
 assert.ok(installPOSTheme(themeTarget, sharedThemeFactory));
 assert.equal(sharedThemeCalls, 1);
 assert.equal(installPOSTheme({ ...themeTarget, location: { pathname: "/desk" } }, sharedThemeFactory), null);
