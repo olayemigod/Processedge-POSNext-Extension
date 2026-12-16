@@ -95,3 +95,29 @@ category, draft, submission and permission logic intact. Test coverage
 added before the style fix. RetailEdge candidate `38b306120fddd8c1da4dc99f72c6d63cbd07fdeb` includes
 this follow-up; verify this modal in light and dark appearance along with
 the standalone POS expense form in the same recovery browser sweep.
+
+
+#### Recovery permission and infrastructure follow-up
+
+The recovery browser network state changed from offline to online after a
+dummy interface was added inside its isolated namespace (no default route).
+Item/customer cache population reached 332/522. Realtime port 9085 accepted
+an Engine.IO handshake after launching the recovery-only service; authenticated
+browser realtime and stock readiness still require verification.
+
+The role-exact cashier has Customer Read/Select but not Create/Write, and
+no Sales Person, Selling Settings, Customer Group or Territory access.
+The Abuja profile explicitly disables salesperson selection and silent
+printing. Customer phone policy uses the older extension fallback (optional).
+Do not grant additional roles, broaden master permissions, generate QZ
+credentials or change the profile configuration to silence the console.
+
+The extension now returns an empty salesperson picker only for a signed-in
+user assigned to a profile with explicit Disabled selection. Enabled or
+unknown settings delegate to the original permission-aware upstream API.
+Customer create/edit action presentation uses native Customer permission
+flags, including the extension's optional-phone fallback. No customer
+creation or editing authority is added. The pinned English button selectors
+need browser acceptance; authorized customer maintenance remains subject to
+native APIs and reference permissions. QZ's unnecessary certificate request
+is unresolved; it is not evidence that silent printing must be enabled.

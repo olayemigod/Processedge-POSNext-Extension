@@ -157,6 +157,9 @@ def get_pos_override_settings(pos_profile=None):
         "posnext_require_customer_phone": native_phone_policy,
         "processedge_fallback_require_customer_phone": int(fallback_phone_policy),
         "native_customer_phone_policy": int(posnext_supports_customer_phone_policy()),
+        # Native document permissions remain authoritative for customer actions.
+        "customer_create_allowed": int(frappe.has_permission("Customer", "create")),
+        "customer_write_allowed": int(frappe.has_permission("Customer", "write")),
         "editable_price_roles": roles,
         "pos_profile": pos_profile,
         "posting_date": frappe.utils.nowdate(),

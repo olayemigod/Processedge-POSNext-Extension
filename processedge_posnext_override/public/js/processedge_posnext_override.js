@@ -2484,7 +2484,7 @@
   }
 
   async function createCustomerWithoutPhone(dialog, button) {
-    if (!dialog || !button || button.dataset.processedgeSubmitting === "1") {
+    if (!customerActionAllowed("create") || !dialog || !button || button.dataset.processedgeSubmitting === "1") {
       return;
     }
 
@@ -2670,6 +2670,49 @@
     });
   }
 
+  // Presentation only: native create/update APIs still enforce permissions.
+  const customerActionDisplays = new WeakMap();
+
+  function customerActionAllowed(action) {
+    if (action !== "create" && action !== "write") return false;
+    const value = STATE.settings?.["customer_" + action + "_allowed"];
+    return value === 1 || value === true || value === "1";
+  }
+
+  function customerActionKind(button) {
+    const title = String(button.getAttribute("title") || "").trim().toLowerCase();
+    const aria = String(button.getAttribute("aria-label") || "").trim().toLowerCase();
+    if (title === "create new customer" || aria === "create new customer") return "create";
+    if (title === "edit customer details" || aria === "edit customer details") return "write";
+    // The pinned native search dropdown has a separate paragraph label.
+    const label = String(button.querySelector("p")?.textContent || "").trim();
+    if (label === "Create New Customer") return "create";
+    return null;
+  }
+
+  function patchCustomerActionPermissions() {
+    for (const button of document.querySelectorAll("button")) {
+      const action = customerActionKind(button);
+      if (action && !customerActionAllowed(action)) {
+        if (!customerActionDisplays.has(button)) {
+          customerActionDisplays.set(button, [
+            button.style.getPropertyValue("display"),
+            button.style.getPropertyPriority("display"),
+          ]);
+        }
+        if (button.style.getPropertyValue("display") !== "none" ||
+            button.style.getPropertyPriority("display") !== "important") {
+          button.style.setProperty("display", "none", "important");
+        }
+      } else if (customerActionDisplays.has(button)) {
+        const [display, priority] = customerActionDisplays.get(button);
+        if (display) button.style.setProperty("display", display, priority);
+        else button.style.removeProperty("display");
+        customerActionDisplays.delete(button);
+      }
+    }
+  }
+
   function injectOptionalCustomerPhoneAction() {
     const requirePhone =
       !STATE.settings || STATE.settings.require_customer_phone === undefined
@@ -2680,7 +2723,7 @@
       document.querySelectorAll("[role='dialog'], .dialog-content, .frappe-dialog, .z-dialog-content")
     ).filter((dialog) => (dialog.textContent || "").includes("Create New Customer"));
 
-    if (requirePhone) {
+    if (requirePhone || !customerActionAllowed("create")) {
       dialogs.forEach((dialog) => removeOptionalPhoneFallback(dialog));
       return;
     }
@@ -2906,6 +2949,7 @@
     patchClosingReview();
     ensureClosingHintFallback();
     injectEODBrowserPrintAction();
+    patchCustomerActionPermissions();
     injectOptionalCustomerPhoneAction();
     unlockRateInputs();
     injectCashierExpenseAction();
@@ -3108,6 +3152,8 @@
       patchClosingInvoiceSettlements,
       posOfflineNotice,
       patchPOSOfflineNotice,
+      customerActionAllowed,
+      patchCustomerActionPermissions,
       summarizeClosingReview,
       reviewCountedActual,
       reviewPaymentVariance,
