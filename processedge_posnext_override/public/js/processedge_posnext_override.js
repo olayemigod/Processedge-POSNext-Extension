@@ -2723,7 +2723,11 @@
       document.querySelectorAll("[role='dialog'], .dialog-content, .frappe-dialog, .z-dialog-content")
     ).filter((dialog) => (dialog.textContent || "").includes("Create New Customer"));
 
-    if (requirePhone || !customerActionAllowed("create")) {
+    if (requirePhone) {
+      dialogs.forEach((dialog) => removeOptionalPhoneFallback(dialog));
+      return;
+    }
+    if (!customerActionAllowed("create")) {
       dialogs.forEach((dialog) => removeOptionalPhoneFallback(dialog));
       return;
     }
