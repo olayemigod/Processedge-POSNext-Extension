@@ -5,6 +5,18 @@ from html.parser import HTMLParser
 POS_SESSION_COMPAT_SCRIPT = "/assets/processedge_posnext_override/js/processedge_pos_session_compat.js"
 POS_PAGE_SCRIPT = "/assets/processedge_posnext_override/js/processedge_posnext_override.js"
 EDGE_SUITE_PRINT_ASSET = "edgeui_print.bundle.js"
+EDGE_SUITE_THEME_CSS = "/assets/edgesuite_ui/css/edgeui_theme.css"
+POS_THEME_CSS = "/assets/processedge_posnext_override/css/processedge_pos_theme.css"
+POS_THEME_MODULE = "/assets/processedge_posnext_override/js/processedge_pos_theme.mjs"
+
+
+def _edge_suite_theme_available() -> bool:
+    try:
+        import frappe
+
+        return "edgesuite_ui" in frappe.get_installed_apps()
+    except Exception:
+        return False
 
 
 def _resolve_edge_suite_print_script() -> str:
@@ -39,8 +51,14 @@ class _ScriptSourceCollector(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.sources: set[str] = set()
+        self.stylesheets: set[str] = set()
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() == "link":
+            attributes = dict(attrs)
+            if "stylesheet" in (attributes.get("rel") or "").lower().split() and attributes.get("href"):
+                self.stylesheets.add(attributes["href"].strip())
+            return
         if tag.lower() != "script":
             return
         for name, value in attrs:
@@ -110,13 +128,23 @@ def inject_pos_page_script(response=None, request=None):
         sources.append(edge_print_script)
     if POS_PAGE_SCRIPT not in loaded_scripts:
         sources.append(POS_PAGE_SCRIPT)
-    if not sources:
+    # Load only the shared theme tokens and POS host adapter, not the Desk runtime.
+    theme_tags = []
+    if _edge_suite_theme_available():
+        collector = _ScriptSourceCollector()
+        collector.feed(html)
+        for href in (EDGE_SUITE_THEME_CSS, POS_THEME_CSS):
+            if href not in collector.stylesheets:
+                theme_tags.append(f'<link rel="stylesheet" href="{href}">')
+        if POS_THEME_MODULE not in loaded_scripts:
+            theme_tags.append(f'<script type="module" src="{POS_THEME_MODULE}"></script>')
+    if not sources and not theme_tags:
         return
 
     closing_body = html.lower().rfind("</body>")
     if closing_body < 0:
         return
 
-    tags = "\n".join(_script_tag(source) for source in sources)
+    tags = "\n".join([*(_script_tag(source) for source in sources), *theme_tags])
     html = html[:closing_body] + "\n" + tags + "\n" + html[closing_body:]
     response.set_data(html)

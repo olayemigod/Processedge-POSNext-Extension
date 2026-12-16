@@ -145,3 +145,42 @@ def test_skips_non_html_non_get_and_error_responses():
     inject_pos_page_script(response=error_response, request=DummyRequest())
     assert POS_SESSION_COMPAT_SCRIPT not in error_response._body
     assert POS_PAGE_SCRIPT not in error_response._body
+
+
+def test_pos_theme_assets_are_optional_idempotent_and_scoped():
+    import processedge_posnext_override.request_hooks as hooks
+
+    with patch.object(hooks, "_edge_suite_theme_available", return_value=True):
+        response = DummyResponse()
+        hooks.inject_pos_page_script(response=response, request=DummyRequest())
+        hooks.inject_pos_page_script(response=response, request=DummyRequest())
+        for asset in (hooks.EDGE_SUITE_THEME_CSS, hooks.POS_THEME_CSS, hooks.POS_THEME_MODULE):
+            assert response._body.count(asset) == 1
+        assert '<script type="module" src="' + hooks.POS_THEME_MODULE + '"' in response._body
+        assert response._body.index(hooks.EDGE_SUITE_THEME_CSS) < response._body.index(hooks.POS_THEME_CSS)
+        desk = DummyResponse()
+        hooks.inject_pos_page_script(response=desk, request=DummyRequest("/desk"))
+        assert hooks.POS_THEME_MODULE not in desk._body
+
+    with patch.object(hooks, "_edge_suite_theme_available", return_value=False):
+        response = DummyResponse()
+        hooks.inject_pos_page_script(response=response, request=DummyRequest())
+        assert hooks.POS_THEME_MODULE not in response._body
+        assert hooks.POS_THEME_CSS not in response._body
+        assert hooks.POS_PAGE_SCRIPT in response._body
+
+
+def test_pos_theme_asset_references_in_boot_json_are_not_loaded_tags():
+    import processedge_posnext_override.request_hooks as hooks
+
+    response = DummyResponse(body=(
+        "<html><head></head><body><script>window.assets = "
+        f"['{hooks.EDGE_SUITE_THEME_CSS}', '{hooks.POS_THEME_CSS}', '{hooks.POS_THEME_MODULE}'];"
+        "</script></body></html>"
+    ))
+    with patch.object(hooks, "_edge_suite_theme_available", return_value=True):
+        hooks.inject_pos_page_script(response=response, request=DummyRequest())
+        hooks.inject_pos_page_script(response=response, request=DummyRequest())
+    assert response._body.count(f'href="{hooks.EDGE_SUITE_THEME_CSS}"') == 1
+    assert response._body.count(f'href="{hooks.POS_THEME_CSS}"') == 1
+    assert response._body.count(f'src="{hooks.POS_THEME_MODULE}"') == 1

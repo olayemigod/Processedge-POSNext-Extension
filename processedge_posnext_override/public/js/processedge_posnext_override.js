@@ -9,6 +9,8 @@
     postingDate: null,
     observer: null,
     closingPreview: null,
+    closingReviewNative: null,
+    closingReviewGeneration: 0,
     closingHintFallback: { dialog: null, shiftName: "", timer: null, pending: false },
     lastSubmittedClosingShift: null,
     cashierExpense: {
@@ -1008,7 +1010,7 @@
     if (!rows || !rows.length) {
       const empty = document.createElement("div");
       empty.textContent = "No matching expense categories";
-      empty.style.cssText = "padding:10px 12px;color:#64748b;font-size:12px;";
+      empty.style.cssText = "padding:10px 12px;color:var(--pos-ink-muted,#64748b);font-size:12px;";
       container.appendChild(empty);
       container.style.display = "block";
       return;
@@ -1018,22 +1020,22 @@
       const item = document.createElement("button");
       item.type = "button";
       item.style.cssText =
-        "display:block;width:100%;text-align:left;padding:9px 12px;border:0;background:#fff;cursor:pointer;";
+        "display:block;width:100%;text-align:left;padding:9px 12px;border:0;background:var(--pos-surface,#fff);cursor:pointer;";
       const label = document.createElement("div");
       label.textContent = row.label || row.value;
-      label.style.cssText = "font-size:13px;font-weight:600;color:#0f172a;";
+      label.style.cssText = "font-size:13px;font-weight:600;color:var(--pos-ink,#0f172a);";
       item.appendChild(label);
       if (row.description) {
         const description = document.createElement("div");
         description.textContent = row.description;
-        description.style.cssText = "font-size:11px;color:#64748b;margin-top:2px;";
+        description.style.cssText = "font-size:11px;color:var(--pos-ink-muted,#64748b);margin-top:2px;";
         item.appendChild(description);
       }
       item.addEventListener("mouseenter", () => {
-        item.style.background = "#f8fafc";
+        item.style.background = "var(--pos-panel,#f8fafc)";
       });
       item.addEventListener("mouseleave", () => {
-        item.style.background = "#fff";
+        item.style.background = "var(--pos-surface,#fff)";
       });
       item.addEventListener("click", () => {
         STATE.cashierExpense.selectedCategory = row.value;
@@ -1074,19 +1076,19 @@
 
     const card = document.createElement("div");
     card.style.cssText =
-      "width:min(480px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:18px;box-shadow:0 24px 80px rgba(15,23,42,.30);";
+      "width:min(480px,100%);max-height:92vh;overflow:auto;background:var(--pos-surface,#fff);border-radius:18px;box-shadow:0 24px 80px rgba(15,23,42,.30);";
     overlay.appendChild(card);
 
     const header = document.createElement("div");
     header.style.cssText =
-      "display:flex;align-items:flex-start;justify-content:space-between;padding:18px 20px 14px;border-bottom:1px solid #e2e8f0;";
+      "display:flex;align-items:flex-start;justify-content:space-between;padding:18px 20px 14px;border-bottom:1px solid var(--pos-line,#e2e8f0);";
     const headingWrap = document.createElement("div");
     const heading = document.createElement("div");
     heading.textContent = "Cashier Expense";
-    heading.style.cssText = "font-size:18px;font-weight:800;color:#0f172a;";
+    heading.style.cssText = "font-size:18px;font-weight:800;color:var(--pos-ink,#0f172a);";
     const subtitle = document.createElement("div");
     subtitle.textContent = "Record cash already leaving the active POS till.";
-    subtitle.style.cssText = "font-size:12px;color:#64748b;margin-top:3px;";
+    subtitle.style.cssText = "font-size:12px;color:var(--pos-ink-muted,#64748b);margin-top:3px;";
     headingWrap.appendChild(heading);
     headingWrap.appendChild(subtitle);
     const closeButton = document.createElement("button");
@@ -1094,7 +1096,7 @@
     closeButton.textContent = "×";
     closeButton.setAttribute("aria-label", "Close");
     closeButton.style.cssText =
-      "border:0;background:transparent;font-size:28px;line-height:24px;color:#64748b;cursor:pointer;padding:0 4px;";
+      "border:0;background:transparent;font-size:28px;line-height:24px;color:var(--pos-ink-muted,#64748b);cursor:pointer;padding:0 4px;";
     closeButton.addEventListener("click", closeCashierExpenseDialog);
     header.appendChild(headingWrap);
     header.appendChild(closeButton);
@@ -1114,13 +1116,13 @@
       ["Posting Mode", capabilities.posting_mode || bridge.posting_mode || "Controlled Posting"],
     ].forEach(([labelText, valueText]) => {
       const box = document.createElement("div");
-      box.style.cssText = "padding:9px 10px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;";
+      box.style.cssText = "padding:9px 10px;border:1px solid var(--pos-line,#e2e8f0);border-radius:10px;background:var(--pos-panel,#f8fafc);";
       const label = document.createElement("div");
       label.textContent = labelText;
-      label.style.cssText = "font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;";
+      label.style.cssText = "font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--pos-ink-muted,#64748b);";
       const value = document.createElement("div");
       value.textContent = valueText;
-      value.style.cssText = "font-size:12px;font-weight:700;color:#0f172a;margin-top:2px;overflow-wrap:anywhere;";
+      value.style.cssText = "font-size:12px;font-weight:700;color:var(--pos-ink,#0f172a);margin-top:2px;overflow-wrap:anywhere;";
       box.appendChild(label);
       box.appendChild(value);
       summary.appendChild(box);
@@ -1132,7 +1134,7 @@
       field.style.cssText = "margin-bottom:13px;";
       const label = document.createElement("label");
       label.textContent = labelText;
-      label.style.cssText = "display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;";
+      label.style.cssText = "display:block;font-size:12px;font-weight:700;color:var(--pos-ink,#334155);margin-bottom:5px;";
       field.appendChild(label);
       body.appendChild(field);
       return field;
@@ -1145,10 +1147,10 @@
     categoryInput.autocomplete = "off";
     categoryInput.placeholder = "Search expense category";
     categoryInput.style.cssText =
-      "width:100%;height:40px;border:1px solid #cbd5e1;border-radius:10px;padding:0 11px;font-size:13px;outline:none;box-sizing:border-box;";
+      "width:100%;height:40px;border:1px solid var(--pos-line,#cbd5e1);border-radius:10px;padding:0 11px;font-size:13px;outline:none;box-sizing:border-box;";
     const categoryResults = document.createElement("div");
     categoryResults.style.cssText =
-      "display:none;position:absolute;left:0;right:0;top:66px;z-index:4;max-height:190px;overflow:auto;border:1px solid #cbd5e1;border-radius:10px;background:#fff;box-shadow:0 12px 30px rgba(15,23,42,.14);";
+      "display:none;position:absolute;left:0;right:0;top:66px;z-index:4;max-height:190px;overflow:auto;border:1px solid var(--pos-line,#cbd5e1);border-radius:10px;background:var(--pos-surface,#fff);box-shadow:0 12px 30px rgba(15,23,42,.14);";
     categoryField.appendChild(categoryInput);
     categoryField.appendChild(categoryResults);
 
@@ -1172,7 +1174,7 @@
     amountInput.step = "0.01";
     amountInput.placeholder = "0.00";
     amountInput.style.cssText =
-      "width:100%;height:40px;border:1px solid #cbd5e1;border-radius:10px;padding:0 11px;font-size:14px;outline:none;box-sizing:border-box;";
+      "width:100%;height:40px;border:1px solid var(--pos-line,#cbd5e1);border-radius:10px;padding:0 11px;font-size:14px;outline:none;box-sizing:border-box;";
     amountField.appendChild(amountInput);
 
     const descriptionField = makeField("Description");
@@ -1180,7 +1182,7 @@
     descriptionInput.rows = 3;
     descriptionInput.placeholder = "What was this expense for?";
     descriptionInput.style.cssText =
-      "width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:9px 11px;font-size:13px;outline:none;resize:vertical;box-sizing:border-box;";
+      "width:100%;border:1px solid var(--pos-line,#cbd5e1);border-radius:10px;padding:9px 11px;font-size:13px;outline:none;resize:vertical;box-sizing:border-box;";
     descriptionField.appendChild(descriptionInput);
 
     let dateInput = null;
@@ -1190,13 +1192,13 @@
       dateInput.type = "date";
       dateInput.value = (guided.defaults && guided.defaults.expense_date) || getToday();
       dateInput.style.cssText =
-        "width:100%;height:40px;border:1px solid #cbd5e1;border-radius:10px;padding:0 11px;font-size:13px;outline:none;box-sizing:border-box;";
+        "width:100%;height:40px;border:1px solid var(--pos-line,#cbd5e1);border-radius:10px;padding:0 11px;font-size:13px;outline:none;box-sizing:border-box;";
       dateField.appendChild(dateInput);
     }
 
     const errorBox = document.createElement("div");
     errorBox.style.cssText =
-      "display:none;margin:4px 0 12px;padding:9px 10px;border:1px solid #fecaca;border-radius:9px;background:#fef2f2;color:#b91c1c;font-size:12px;";
+      "display:none;margin:4px 0 12px;padding:9px 10px;border:1px solid var(--pos-danger,#fecaca);border-radius:9px;background:color-mix(in srgb,var(--pos-danger,#b91c1c) 12%,var(--pos-surface,#fff));color:var(--pos-danger,#b91c1c);font-size:12px;";
     body.appendChild(errorBox);
 
     const footer = document.createElement("div");
@@ -1205,7 +1207,7 @@
     cancel.type = "button";
     cancel.textContent = "Cancel";
     cancel.style.cssText =
-      "height:40px;padding:0 14px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#334155;font-weight:700;cursor:pointer;";
+      "height:40px;padding:0 14px;border:1px solid var(--pos-line,#cbd5e1);border-radius:10px;background:var(--pos-surface,#fff);color:var(--pos-ink,#334155);font-weight:700;cursor:pointer;";
     cancel.addEventListener("click", closeCashierExpenseDialog);
     const submit = document.createElement("button");
     submit.type = "button";
@@ -1573,7 +1575,7 @@
     });
   }
 
-  async function observeClosingShiftResponse(response) {
+  async function observeClosingShiftResponse(response, generation = STATE.closingReviewGeneration) {
     if (!response?.ok || typeof response.clone !== "function") return;
     let payload;
     try {
@@ -1581,10 +1583,468 @@
     } catch (_error) {
       return;
     }
+    if (generation !== STATE.closingReviewGeneration) return;
     STATE.closingPreview = extractAdjustedCashReceipts(payload);
+    STATE.closingReviewNative = extractClosingReviewNative(payload, currentPOSOpeningShiftName());
     patchClosingCashReceivedLabel();
+    patchClosingReview();
   }
 
+
+
+  // Version-scoped presentation adapter for BrainWise's existing closing
+  // dialog. Do not alter native Vue state, payment amounts or submit controls.
+  const closingReviewStates = new WeakMap();
+  const closingCountEvents = new WeakMap();
+
+  function reviewAmount(value) {
+    if ((typeof value !== "number" && typeof value !== "string") ||
+        String(value).trim() === "" || !Number.isFinite(Number(value))) return null;
+    return Number(value);
+  }
+
+  function extractClosingReviewNative(payload, shiftName) {
+    const data = payload?.message || payload;
+    if (!shiftName || data?.pos_opening_shift !== shiftName ||
+        !data.pos_profile || !Array.isArray(data.payment_reconciliation)) return null;
+    const rows = data.payment_reconciliation.map(row => ({
+      mode: String(row.mode_of_payment || ""),
+      expected: reviewAmount(row.expected_amount),
+    }));
+    if (!rows.length || rows.some(row => !row.mode || row.expected === null) ||
+        new Set(rows.map(row => row.mode)).size !== rows.length) return null;
+    // The native invoice amounts are historical tender figures. Keep them
+    // immutable, and use exact Sales Invoice references for the separate
+    // current-settlement display. POS Invoice and return rows stay native.
+    const invoices = [];
+    const seen = new Set();
+    for (const invoice of Array.isArray(data.pos_transactions) ? data.pos_transactions : []) {
+      const reference = invoice.sales_invoice;
+      if (typeof reference !== "string" || !reference || invoice.pos_invoice ||
+          Number(invoice.is_return || 0) || invoice.return_against) continue;
+      const untendered = reviewAmount(invoice.outstanding_amount);
+      const collected = reviewAmount(invoice.collected_amount);
+      if (seen.has(reference) || untendered === null || collected === null) {
+        return { shiftName, posProfile: data.pos_profile, rows, invoices: [] };
+      }
+      seen.add(reference);
+      invoices.push({ reference, untendered, collected });
+    }
+    return { shiftName, posProfile: data.pos_profile, rows, invoices };
+  }
+
+  function closingInvoiceSettlements(snapshot, result) {
+    const output = new Map();
+    if (!snapshot) return output;
+    const authorized = result?.opening_shift === snapshot.shiftName &&
+      result?.pos_profile === snapshot.posProfile &&
+      typeof result.currency === "string" && Boolean(result.currency.trim());
+    const currency = authorized ? result.currency + " " : "";
+    const details = new Map();
+    const ambiguous = new Set();
+    if (authorized && Array.isArray(result.invoice_statuses)) {
+      for (const row of result.invoice_statuses) {
+        if (!row || typeof row.reference !== "string") continue;
+        if (details.has(row.reference) || ambiguous.has(row.reference)) {
+          ambiguous.add(row.reference);
+          details.delete(row.reference);
+          continue;
+        }
+        const outstanding = reviewAmount(row.outstanding_amount);
+        if (typeof row.status !== "string" || !row.status.trim() ||
+            outstanding === null || typeof row.outstanding_amount !== "number") {
+          ambiguous.add(row.reference);
+          continue;
+        }
+        details.set(row.reference, { status: row.status, outstanding });
+      }
+    }
+    for (const invoice of snapshot.invoices || []) {
+      const detail = details.get(invoice.reference);
+      // Never derive current status from original tender or guess a status
+      // for invoices absent from the authorized current-shift response.
+      const status = detail?.status === "Partly Paid" ? "Partially Paid" : detail?.status;
+      output.set(invoice.reference, {
+        current: detail
+          ? "Current payment: " + status + " — " + currency +
+            reviewNumber(detail.outstanding) + " outstanding"
+          : "Current payment: unavailable",
+        historical: invoice.untendered > 0
+          ? (invoice.collected > 0 ? "Partially paid at sale" : "On account at sale") +
+            " — Untendered at sale: " + currency + reviewNumber(invoice.untendered)
+          : "",
+      });
+    }
+    return output;
+  }
+
+  function patchClosingInvoiceSettlements(dialog, settlements) {
+    const marker = "[data-processedge-invoice-settlement]";
+    const hidden = "[data-processedge-invoice-historical-hidden]";
+    const keep = new Set();
+    const keepHidden = new Set();
+    const heading = reviewLabel(dialog, "Invoice Details", "h3");
+    const section = heading?.closest("button")?.parentElement;
+    function hideHistorical(node) {
+      if (!node) return;
+      keepHidden.add(node);
+      if (!node.hasAttribute("data-processedge-invoice-historical-hidden")) {
+        node.setAttribute("data-processedge-invoice-historical-hidden", node.style.display);
+        node.style.display = "none";
+      }
+    }
+    function patchRow(referenceNode, target, row) {
+      const reference = String(referenceNode?.textContent || "").trim();
+      const entry = settlements?.get(reference);
+      if (!entry || !target) return;
+      let note = target.querySelector(marker);
+      if (!note) {
+        note = document.createElement("div");
+        note.setAttribute("data-processedge-invoice-settlement", "");
+        note.className = "text-xs font-medium";
+        note.style.whiteSpace = "pre-line";
+        note.style.overflowWrap = "anywhere";
+        target.appendChild(note);
+      }
+      keep.add(note);
+      reviewText(note, [entry.current, entry.historical].filter(Boolean).join("\n"));
+      // Native badges and unpaid figures reflect the sale, not settlement.
+      // Hide only recognized historical copy when the replacement is present.
+      if (entry.historical) {
+        for (const badge of (referenceNode.parentElement === target ? target :
+          (target === row ? referenceNode.parentElement : target)).querySelectorAll("span")) {
+          if (["Partially Paid", "On Account"].includes(String(badge.textContent || "").trim())) {
+            hideHistorical(badge);
+          }
+        }
+        for (const amount of row.querySelectorAll("div.text-amber-700")) {
+          if (String(amount.textContent || "").trim().startsWith("Unpaid:")) {
+            hideHistorical(amount);
+          }
+        }
+      }
+    }
+    if (section && settlements?.size) {
+      for (const row of section.querySelectorAll("tbody > tr")) {
+        const cells = row.querySelectorAll("td");
+        if (cells.length !== 5) continue;
+        patchRow(cells[0].querySelector("span"), cells[1], row);
+      }
+      for (const row of section.querySelectorAll('[class~="md:hidden"] > div')) {
+        const identity = row.querySelector("div.flex.items-center.gap-2");
+        // Mobile header is flex; put the multiline note below it, not inside
+        // the compact invoice/amount header.
+        if (!identity) continue;
+        const reference = String(identity.querySelector("span")?.textContent || "").trim();
+        if (!settlements.has(reference)) continue;
+        patchRow(identity.querySelector("span"), row, row);
+      }
+    }
+    for (const node of dialog.querySelectorAll(marker)) {
+      if (!keep.has(node)) node.remove();
+    }
+    for (const node of dialog.querySelectorAll(hidden)) {
+      if (keepHidden.has(node)) continue;
+      node.style.display = node.getAttribute("data-processedge-invoice-historical-hidden") || "";
+      node.removeAttribute("data-processedge-invoice-historical-hidden");
+    }
+  }
+
+  function summarizeClosingReview(rows, actualByMode) {
+    // The inspected BrainWise dialog formats amounts to two decimal places.
+    // This is a display summary, not a replacement for ERPNext posting precision.
+    if (!rows.length || actualByMode.size !== rows.length) return null;
+    let over = 0;
+    let short = 0;
+    let totalActual = 0;
+    for (const row of rows) {
+      const actual = reviewAmount(actualByMode.get(row.mode));
+      if (actual === null || actual < 0) return null;
+      const expected = reviewAmount(row.expected);
+      if (expected === null) return null;
+      const cents = Math.round(actual * 100);
+      const diff = cents - Math.round(expected * 100);
+      if (!Number.isSafeInteger(cents) || !Number.isSafeInteger(diff)) return null;
+      totalActual += cents;
+      if (diff > 0) over += diff;
+      else short -= diff;
+    }
+    if (!Number.isSafeInteger(over + short) || !Number.isSafeInteger(totalActual)) return null;
+    return { net: (over - short) / 100, over: over / 100,
+      short: short / 100, absolute: (over + short) / 100, totalActual: totalActual / 100 };
+  }
+
+  function reviewText(node, text) {
+    if (node.textContent !== text) node.textContent = text;
+  }
+
+  function reviewLabel(dialog, text, selector) {
+    return Array.from(dialog.querySelectorAll(selector)).find(
+      node => String(node.textContent || "").trim() === text
+    );
+  }
+
+  function reviewNumber(amount) {
+    return Number(amount).toLocaleString(undefined, {
+      minimumFractionDigits: 2, maximumFractionDigits: 2,
+    });
+  }
+
+
+  function reviewCountedActual(input, explicitlyCounted, finalAmount = false) {
+    if (!input || (!explicitlyCounted && !(input.disabled && finalAmount))) return null;
+    const amount = reviewAmount(input.value);
+    return amount !== null && amount >= 0 ? amount : null;
+  }
+
+  function closingReviewLines(summary, counted = 0, total = 0) {
+    if (!summary) return [
+      "Counted: " + counted + " of " + total,
+      "Enter actual amounts to review differences",
+    ];
+    return [
+      "Net variance: " + reviewNumber(summary.net),
+      "Overage: " + reviewNumber(summary.over),
+      "Shortage: " + reviewNumber(summary.short),
+      "Absolute variance: " + reviewNumber(summary.absolute),
+      summary.absolute > 0 ? "Exceptions detected" : "All payment methods match",
+    ];
+  }
+
+  function reviewHide(node, hide) {
+    if (!node) return;
+    const marker = "data-processedge-review-hidden";
+    if (hide && !node.hasAttribute(marker)) {
+      node.setAttribute(marker, node.style.display);
+      node.style.display = "none";
+    } else if (!hide && node.hasAttribute(marker)) {
+      node.style.display = node.getAttribute(marker) || "";
+      node.removeAttribute(marker);
+    }
+  }
+
+  function reviewPaymentCards(dialog, snapshot) {
+    const cards = [];
+    for (const heading of dialog.querySelectorAll("h4")) {
+      const mode = String(heading.textContent || "").trim();
+      const card = heading.closest("div.border.rounded-lg");
+      const input = card?.querySelector('input[type="number"]');
+      if (!input || input.getAttribute("aria-label") !== "Enter actual amount for " + mode) continue;
+      if (snapshot && !snapshot.rows.some(row => row.mode === mode)) continue;
+      if (cards.some(row => row.mode === mode)) return [];
+      cards.push({ mode, card, heading, input });
+    }
+    return cards;
+  }
+
+  function reviewPaymentVariance(expectedValue, actualValue) {
+    const expected = reviewAmount(expectedValue);
+    const actual = reviewAmount(actualValue);
+    if (expected === null || actual === null || actual < 0) return "";
+    const difference = Math.round(actual * 100) - Math.round(expected * 100);
+    if (!Number.isSafeInteger(difference)) return "";
+    if (difference === 0) return "Balanced";
+    return (difference > 0 ? "Overage: " : "Shortage: ") +
+      reviewNumber(Math.abs(difference) / 100);
+  }
+
+  function patchReviewPaymentCard(row, counted, liveVariance = "") {
+    const { card, heading } = row;
+    // Leave Vue's original classes, data and submit logic untouched. Neutral
+    // paint is reversible and applied only to an explicitly identified card.
+    const marker = "data-processedge-count-pending";
+    if (!counted && !card.hasAttribute(marker)) {
+      card.setAttribute(marker, JSON.stringify([card.style.backgroundColor, card.style.borderColor]));
+      card.style.backgroundColor = "transparent";
+      card.style.borderColor = "color-mix(in srgb, currentColor 20%, transparent)";
+    } else if (counted && card.hasAttribute(marker)) {
+      const [background, border] = JSON.parse(card.getAttribute(marker));
+      card.style.backgroundColor = background;
+      card.style.borderColor = border;
+      card.removeAttribute(marker);
+    }
+    let pending = card.querySelector("[data-processedge-count-status]");
+    if (!counted && !pending) {
+      pending = document.createElement("p");
+      pending.setAttribute("data-processedge-count-status", "");
+      pending.className = "text-xs font-medium";
+      pending.textContent = "Not Counted";
+      heading.insertAdjacentElement("afterend", pending);
+    }
+    if (counted && pending) pending.remove();
+
+    // Native Input may update Vue's model only on change/blur. While editing,
+    // use a separate entered-value preview; never set the native model or input.
+    let live = card.querySelector("[data-processedge-live-payment-variance]");
+    if (liveVariance && !live) {
+      live = document.createElement("p");
+      live.setAttribute("data-processedge-live-payment-variance", "");
+      live.className = "text-sm font-medium";
+      heading.insertAdjacentElement("afterend", live);
+    }
+    if (liveVariance) reviewText(live, "Entered variance — " + liveVariance);
+    else if (live) live.remove();
+
+    for (const badge of card.querySelectorAll("div.flex-shrink-0 > span")) {
+      if (/^(✓\s*Balanced|Over\s|Short\s)/.test(String(badge.textContent || "").trim())) {
+        reviewHide(badge.parentElement, !counted || Boolean(liveVariance));
+      }
+    }
+    for (const label of card.querySelectorAll("p")) {
+      const text = String(label.textContent || "").trim();
+      if (!["Cash Over", "Cash Short", "Overage", "Shortage"].includes(text)) continue;
+      // The same native discrepancy text is used for every payment method.
+      // Generic labels work for cash and noncash without guessing from names.
+      reviewText(label, text === "Cash Over" || text === "Overage" ? "Overage" : "Shortage");
+      reviewHide(label.closest("div.mt-2.rounded-lg"), !counted || Boolean(liveVariance));
+    }
+  }
+
+  function patchClosingReview(event) {
+    if (!isPOSPage() || typeof document.createElement !== "function") return;
+    const dialogs = Array.from(document.querySelectorAll('[role="dialog"], .z-dialog-content, .dialog-content, .frappe-dialog'));
+    // Require exactly one innermost recognized closing dialog; blind entry
+    // has no native Net Variance summary and must remain untouched.
+    const matches = dialogs.filter(dialog =>
+      String(dialog.textContent || "").includes("Close POS Shift") &&
+      reviewLabel(dialog, "Payment Reconciliation", "h3") &&
+      reviewLabel(dialog, "Net Variance", "p"));
+    const leaves = matches.filter(dialog => !matches.some(other => other !== dialog && dialog.contains(other)));
+    if (leaves.length !== 1) return;
+    const dialog = leaves[0];
+    const netLabel = reviewLabel(dialog, "Net Variance", "p");
+    const nativeValue = netLabel.nextElementSibling;
+    if (!nativeValue || nativeValue.tagName !== "P") return;
+    const shiftName = currentPOSOpeningShiftName();
+    const snapshot = STATE.closingReviewNative;
+    // Never announce a green balance based on a net amount, including when
+    // the native preview response was missed. Keep native numeric state intact.
+    let panel = netLabel.parentElement.querySelector("[data-processedge-variance-review]");
+    if (!panel) {
+      panel = document.createElement("p");
+      panel.setAttribute("data-processedge-variance-review", "");
+      panel.setAttribute("aria-live", "polite");
+      panel.className = "text-sm font-medium";
+      nativeValue.insertAdjacentElement("afterend", panel);
+    }
+    if (nativeValue.style.display !== "none") nativeValue.style.display = "none";
+    const matchingSnapshot = snapshot && snapshot.shiftName === shiftName &&
+      String(dialog.textContent || "").includes(snapshot.posProfile) ? snapshot : null;
+    const cards = reviewPaymentCards(dialog, matchingSnapshot);
+    // Count confirmation belongs to the input element and this preview only.
+    // Never infer it from initial zero or from a previous dialog/shift.
+    const generationNow = STATE.closingReviewGeneration;
+    if (event && (event.type === "input" || event.type === "change")) {
+      const row = cards.find(item => item.input === event.target);
+      if (row && !row.input.disabled) closingCountEvents.set(row.input, generationNow);
+    }
+    const actual = new Map();
+    for (const row of cards) {
+      // POSNext also disables inputs while a submission is in flight.
+      // Only its native final-report wording confirms an immutable count.
+      const finalAmount = Boolean(reviewLabel(row.card, "Final Amount", "div"));
+      const amount = reviewCountedActual(row.input,
+        closingCountEvents.get(row.input) === generationNow, finalAmount);
+      const expected = matchingSnapshot?.rows.find(item => item.mode === row.mode)?.expected;
+      const liveVariance = finalAmount || amount === null ? "" : reviewPaymentVariance(expected, amount);
+      patchReviewPaymentCard(row, amount !== null, liveVariance);
+      if (amount !== null) actual.set(row.mode, amount);
+    }
+
+    // The upstream header is based on signed net, and it drops the minus
+    // sign. The complete footer replaces that duplicate, misleading value.
+    const header = reviewLabel(dialog, "Total Variance", "div");
+    if (header) reviewHide(header.parentElement, true);
+
+    const summary = matchingSnapshot ? summarizeClosingReview(matchingSnapshot.rows, actual) : null;
+    const total = matchingSnapshot?.rows.length || cards.length;
+    if (panel.style.whiteSpace !== "pre-line") panel.style.whiteSpace = "pre-line";
+    if (summary || actual.size < total) {
+      reviewText(panel, closingReviewLines(summary, actual.size, total).join("\n"));
+    } else {
+      reviewText(panel, "Review each payment method — full variance unavailable");
+    }
+    // Native Total Actual is initialized with zero even before counting.
+    // Preserve its value but do not imply a completed count in the review.
+    const totalActualLabel = reviewLabel(dialog, "Total Actual", "p");
+    const totalActual = totalActualLabel?.nextElementSibling;
+    if (totalActual?.tagName === "P") {
+      let countHint = totalActualLabel.parentElement.querySelector("[data-processedge-total-count-status]");
+      const incomplete = total > 0 && actual.size < total;
+      const editing = cards.some(row => !row.input.disabled);
+      const liveTotal = editing && summary ? summary.totalActual : null;
+      const showHint = incomplete || liveTotal !== null;
+      reviewHide(totalActual, showHint);
+      if (showHint && !countHint) {
+        countHint = document.createElement("p");
+        countHint.setAttribute("data-processedge-total-count-status", "");
+        countHint.className = "text-sm font-medium";
+        totalActual.insertAdjacentElement("afterend", countHint);
+      }
+      if (incomplete) reviewText(countHint, "Counting pending");
+      else if (liveTotal !== null) reviewText(countHint, reviewNumber(liveTotal) + " — Entered");
+      else if (countHint) countHint.remove();
+    }
+
+    // Current receivables are a separate read-only summary. The original
+    // native tender and untendered values must never become posting data.
+    const gross = reviewLabel(dialog, "Gross Sales", "div");
+    const profile = snapshot?.posProfile;
+    if (!gross || !shiftName || !snapshot || snapshot.shiftName !== shiftName ||
+        !profile || !String(dialog.textContent || "").includes(profile)) {
+      patchClosingInvoiceSettlements(dialog, null);
+      return;
+    }
+    const grossCard = gross.parentElement;
+    if (!grossCard?.parentElement?.classList.contains("grid")) {
+      patchClosingInvoiceSettlements(dialog, null);
+      return;
+    }
+    for (const [oldLabel, newLabel] of [["Collected", "Original invoice tender"],
+      ["Money taken", "Net tender on invoices"], ["On Account", "Untendered at sale"],
+      ["Not collected", "Invoiced less original tender"]]) {
+      const label = reviewLabel(grossCard.parentElement, oldLabel, "div");
+      if (label) reviewText(label, newLabel);
+    }
+    let due = grossCard.parentElement.querySelector("[data-processedge-current-receivable]");
+    if (!due) {
+      due = document.createElement("div");
+      due.setAttribute("data-processedge-current-receivable", "");
+      due.setAttribute("aria-live", "polite");
+      due.className = "border rounded-lg p-3 text-sm font-medium";
+      grossCard.parentElement.appendChild(due);
+    }
+    let state = closingReviewStates.get(dialog);
+    const generation = STATE.closingReviewGeneration;
+    if (state?.shiftName === shiftName && state.generation === generation) {
+      reviewText(due, state.message);
+      patchClosingInvoiceSettlements(dialog, state.settlements);
+      return;
+    }
+    state = { shiftName, generation, message: "Current outstanding: loading…",
+      settlements: closingInvoiceSettlements(snapshot, null) };
+    closingReviewStates.set(dialog, state);
+    reviewText(due, state.message);
+    patchClosingInvoiceSettlements(dialog, state.settlements);
+    callAPI("processedge_posnext_override.overrides.closing_review.get_current_receivables",
+      { opening_shift: shiftName, include_invoice_statuses: "1" }).then(result => {
+      if (closingReviewStates.get(dialog) !== state || !dialog.isConnected ||
+          STATE.closingReviewGeneration !== generation ||
+          currentPOSOpeningShiftName() !== shiftName) return;
+      const balance = reviewAmount(result?.current_outstanding);
+      state.message = result?.opening_shift === shiftName && result?.pos_profile === profile &&
+        balance !== null && balance >= 0 && result.currency
+        ? "Current outstanding: " + result.currency + " " + reviewNumber(balance) + " — Amount still owed"
+        : "Current outstanding: unavailable";
+      state.settlements = closingInvoiceSettlements(snapshot, result);
+      patchClosingReview();
+    }).catch(() => {
+      if (closingReviewStates.get(dialog) !== state || !dialog.isConnected ||
+          STATE.closingReviewGeneration !== generation) return;
+      state.message = "Current outstanding: unavailable";
+      patchClosingReview();
+    });
+  }
 
   function currentPOSOpeningShiftName() {
     // POSNext stores a nested opening-shift document, not always a plain ID.
@@ -1685,11 +2145,16 @@
 
       const isClosingPreview = Boolean(url && isPOSPage() && url.includes(CLOSING_DATA_ENDPOINT));
       const isClosingSubmit = Boolean(url && isPOSPage() && url.includes(CLOSING_SUBMIT_ENDPOINT));
-      if (isClosingPreview) STATE.closingPreview = null;
+      if (isClosingPreview) {
+        STATE.closingPreview = null;
+        STATE.closingReviewNative = null;
+        STATE.closingReviewGeneration += 1;
+      }
+      const reviewGeneration = STATE.closingReviewGeneration;
       if (isClosingSubmit) STATE.lastSubmittedClosingShift = null;
       const response = await originalFetch(input, nextInit);
       if (isClosingPreview) {
-        observeClosingShiftResponse(response).catch((error) => {
+        observeClosingShiftResponse(response, reviewGeneration).catch((error) => {
           console.warn("ProcessEdge POS: closing display observation failed", error);
         });
       }
@@ -1959,7 +2424,7 @@
         input.removeAttribute("disabled");
         input.classList.remove("cursor-not-allowed", "bg-gray-50");
         input.classList.add("bg-white");
-        input.title = "Editable by ProcessEdge POSNext Override";
+        input.title = "Rate can be edited";
 
         const warning = section.querySelector("p");
         if (warning && /locked|disabled/i.test(warning.textContent || "")) {
@@ -2019,7 +2484,7 @@
   }
 
   async function createCustomerWithoutPhone(dialog, button) {
-    if (!dialog || !button || button.dataset.processedgeSubmitting === "1") {
+    if (!customerActionAllowed("create") || !dialog || !button || button.dataset.processedgeSubmitting === "1") {
       return;
     }
 
@@ -2205,6 +2670,49 @@
     });
   }
 
+  // Presentation only: native create/update APIs still enforce permissions.
+  const customerActionDisplays = new WeakMap();
+
+  function customerActionAllowed(action) {
+    if (action !== "create" && action !== "write") return false;
+    const value = STATE.settings?.["customer_" + action + "_allowed"];
+    return value === 1 || value === true || value === "1";
+  }
+
+  function customerActionKind(button) {
+    const title = String(button.getAttribute("title") || "").trim().toLowerCase();
+    const aria = String(button.getAttribute("aria-label") || "").trim().toLowerCase();
+    if (title === "create new customer" || aria === "create new customer") return "create";
+    if (title === "edit customer details" || aria === "edit customer details") return "write";
+    // The pinned native search dropdown has a separate paragraph label.
+    const label = String(button.querySelector("p")?.textContent || "").trim();
+    if (label === "Create New Customer") return "create";
+    return null;
+  }
+
+  function patchCustomerActionPermissions() {
+    for (const button of document.querySelectorAll("button")) {
+      const action = customerActionKind(button);
+      if (action && !customerActionAllowed(action)) {
+        if (!customerActionDisplays.has(button)) {
+          customerActionDisplays.set(button, [
+            button.style.getPropertyValue("display"),
+            button.style.getPropertyPriority("display"),
+          ]);
+        }
+        if (button.style.getPropertyValue("display") !== "none" ||
+            button.style.getPropertyPriority("display") !== "important") {
+          button.style.setProperty("display", "none", "important");
+        }
+      } else if (customerActionDisplays.has(button)) {
+        const [display, priority] = customerActionDisplays.get(button);
+        if (display) button.style.setProperty("display", display, priority);
+        else button.style.removeProperty("display");
+        customerActionDisplays.delete(button);
+      }
+    }
+  }
+
   function injectOptionalCustomerPhoneAction() {
     const requirePhone =
       !STATE.settings || STATE.settings.require_customer_phone === undefined
@@ -2216,6 +2724,10 @@
     ).filter((dialog) => (dialog.textContent || "").includes("Create New Customer"));
 
     if (requirePhone) {
+      dialogs.forEach((dialog) => removeOptionalPhoneFallback(dialog));
+      return;
+    }
+    if (!customerActionAllowed("create")) {
       dialogs.forEach((dialog) => removeOptionalPhoneFallback(dialog));
       return;
     }
@@ -2385,10 +2897,63 @@
     });
   }
 
+  // Present the pinned POSNext connectivity state without duplicating its
+  // server monitor, offline queue, checkout guards or reconnection logic.
+  let lastPOSOfflineState = null;
+
+  function posOfflineNotice(state) {
+    if (state?.isOffline !== true) return "";
+    const reason = state.manualOffline === true ? "Manual offline mode is enabled. " :
+      state.serverOnline === false ? "Server connection unavailable. " :
+      state.browserOnline === false ? "Your browser reports no connection. " : "";
+    return "Offline mode active — " + reason +
+      "Sales saved offline are pending sync. Server-dependent actions may be unavailable.";
+  }
+
+  function patchPOSOfflineNotice(event) {
+    if (!isPOSPage() || typeof document.createElement !== "function") return;
+    const detail = event?.detail;
+    if (typeof detail?.isOffline === "boolean") lastPOSOfflineState = detail;
+
+    // Use the existing accessible header control as the version-scoped
+    // mount contract. No independent decision about whether to accept sales.
+    const controls = Array.from(document.querySelectorAll(
+      'button[aria-label="Offline mode active"], button[aria-label="Online mode active"]'
+    ));
+    if (controls.length !== 1) return;
+    const control = controls[0];
+    const header = control.closest("div.sticky.top-0");
+    if (!header) return;
+    const nativeOffline = control.getAttribute("aria-label") === "Offline mode active";
+    const state = typeof detail?.isOffline === "boolean" ? detail :
+      lastPOSOfflineState?.isOffline === nativeOffline ? lastPOSOfflineState :
+      { isOffline: nativeOffline };
+    const message = posOfflineNotice(state);
+    let notice = header.querySelector("[data-processedge-offline-notice]");
+    if (!message) {
+      notice?.remove();
+      return;
+    }
+    if (!notice) {
+      notice = document.createElement("div");
+      notice.setAttribute("data-processedge-offline-notice", "");
+      notice.setAttribute("role", "status");
+      notice.setAttribute("aria-live", "polite");
+      notice.className = "px-3 py-2 text-sm font-semibold text-pos-ink";
+      notice.style.borderBlockStart = "1px solid currentColor";
+      notice.style.overflowWrap = "anywhere";
+      header.appendChild(notice);
+    }
+    reviewText(notice, message);
+  }
+
   function patchUI() {
+    patchPOSOfflineNotice();
     patchClosingCashReceivedLabel();
+    patchClosingReview();
     ensureClosingHintFallback();
     injectEODBrowserPrintAction();
+    patchCustomerActionPermissions();
     injectOptionalCustomerPhoneAction();
     unlockRateInputs();
     injectCashierExpenseAction();
@@ -2558,9 +3123,13 @@
       return;
     }
 
+    window.addEventListener("offlineStateChange", patchPOSOfflineNotice);
+    patchPOSOfflineNotice();
     await loadSettings();
     await loadCashierExpenseBridge();
     patchFetch();
+    document.addEventListener("input", patchClosingReview, true);
+    document.addEventListener("change", patchClosingReview, true);
     patchUI();
     bindNativePOSExpenseRouting();
     bindPaymentBridgeRefreshEvents();
@@ -2582,6 +3151,18 @@
       edgeSuitePrinterSetupUrl,
       isLocalOnlyReceiptName,
       extractAdjustedCashReceipts,
+      extractClosingReviewNative,
+      closingInvoiceSettlements,
+      patchClosingInvoiceSettlements,
+      posOfflineNotice,
+      patchPOSOfflineNotice,
+      customerActionAllowed,
+      patchCustomerActionPermissions,
+      summarizeClosingReview,
+      reviewCountedActual,
+      reviewPaymentVariance,
+      closingReviewLines,
+      patchClosingReview,
       patchClosingCashReceivedLabel,
       ensureClosingHintFallback,
       currentPOSOpeningShiftName,
