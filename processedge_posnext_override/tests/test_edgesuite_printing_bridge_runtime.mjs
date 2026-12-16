@@ -222,6 +222,50 @@ vm.runInContext(compatSource, context, { filename: "processedge_pos_session_comp
 vm.runInContext(source, context, { filename: "processedge_posnext_override.js" });
 
 const test = windowObject.__ProcessEdgePOSNextPrintingTest;
+
+// The compatibility layer must never turn a read-only Customer role into
+// a creator/editor. Native permissions are still enforced by the server.
+const customerButtons = [];
+function customerButton(title, textContent = "", nestedLabel = "") {
+  const properties = new Map();
+  const style = {
+    getPropertyValue: (key) => properties.get(key)?.value || "",
+    getPropertyPriority: (key) => properties.get(key)?.priority || "",
+    setProperty: (key, value, priority = "") => properties.set(key, { value, priority }),
+    removeProperty: (key) => properties.delete(key),
+  };
+  const button = {
+    textContent, style,
+    getAttribute: (key) => key === "title" ? title : null,
+    querySelector: (key) => key === "p" && nestedLabel ? { textContent: nestedLabel } : null,
+  };
+  customerButtons.push(button);
+  return button;
+}
+const createCustomer = customerButton("Create new customer");
+const searchCreateCustomer = customerButton("", 'Create New Customer "Example"', "Create New Customer");
+const editCustomer = customerButton("Edit customer details");
+const selectCustomer = customerButton("Select customer");
+documentObject.querySelectorAll = (selector) => selector === "button" ? customerButtons : [];
+test.state.settings = { customer_create_allowed: 0, customer_write_allowed: 0 };
+test.patchCustomerActionPermissions();
+for (const button of [createCustomer, searchCreateCustomer, editCustomer]) {
+  assert.equal(button.style.getPropertyValue("display"), "none");
+}
+assert.equal(selectCustomer.style.getPropertyValue("display"), "");
+test.state.settings = { customer_create_allowed: 1, customer_write_allowed: 0 };
+test.patchCustomerActionPermissions();
+assert.equal(createCustomer.style.getPropertyValue("display"), "");
+assert.equal(searchCreateCustomer.style.getPropertyValue("display"), "");
+assert.equal(editCustomer.style.getPropertyValue("display"), "none");
+test.state.settings.customer_write_allowed = 1;
+test.patchCustomerActionPermissions();
+assert.equal(editCustomer.style.getPropertyValue("display"), "");
+test.state.settings = {};
+assert.equal(test.customerActionAllowed("create"), false);
+assert.equal(test.customerActionAllowed("write"), false);
+delete documentObject.querySelectorAll;
+
 assert.ok(test, "test seam should be exposed in explicit test mode");
 
 // POS uses the shared theme controller, not a second preference store.
