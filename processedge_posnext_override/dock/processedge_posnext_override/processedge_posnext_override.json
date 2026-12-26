@@ -1,0 +1,18 @@
+{
+ "doctype": "Dock",
+ "name": "processedge_posnext_override",
+ "app": "processedge_posnext_override",
+ "standard": 1,
+ "user": "",
+ "modified": "2026-12-25 19:30:00.000000",
+ "items": [
+  {
+   "link_type": "Sidebar",
+   "link_to": "ProcessEdge POSNext Override",
+   "title": "ProcessEdge POSNext Override",
+   "icon": "hammer",
+   "added": 0,
+   "hidden": 0
+  }
+ ]
+}
